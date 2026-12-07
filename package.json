@@ -1,0 +1,19 @@
+{
+  "name": "marcternos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted Minecraft server control panel",
+  "packageManager": "pnpm@11.5.3",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @marcternos/web --filter @marcternos/api dev",
+    "dev:web": "pnpm --filter @marcternos/web dev",
+    "dev:api": "pnpm --filter @marcternos/api dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "version:print": "node -e \"process.stdout.write(require('fs').readFileSync('VERSION','utf8').trim())\""
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
