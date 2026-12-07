@@ -11,11 +11,21 @@
     "lint": "echo \"No lint configured\""
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/cors": "^11.4.3",
     "@marcternos/shared": "workspace:*",
-    "fastify": "^5.2.1"
+    "better-auth": "^1.7.29",
+    "dockerode": "^5.0.1",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.2.1",
+    "nanoid": "^6.0.2",
+    "postgres": "^4.2.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.13.10",
+    "@types/dockerode": "^4.0.2",
+    "@types/node": "^22.20.7",
+    "drizzle-kit": "^0.31.11",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   }
