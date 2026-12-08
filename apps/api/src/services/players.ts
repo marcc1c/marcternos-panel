@@ -619,6 +619,8 @@ export async function banPlayer(
       }
       const filePath = dataFile(env, id, "banned-players.json")
       const existing = await readJsonArray(env, id, "banned-players.json")
+      // TODO(improve): offline ban writes a placeholder UUID; resolve real UUID
+      // from usercache/playerdata when available so banned-players.json is accurate.
       existing.push({
         uuid: "00000000-0000-0000-0000-000000000000",
         name,

@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import {
   ALL_PERMISSIONS,
   ROLE_PRESETS,
@@ -26,58 +26,25 @@ function isMissingRelationError(error: unknown): boolean {
   )
 }
 
-/** Seed the first Owner when the user table is empty. */
-export async function seedOwnerIfNeeded(db: Db, env: Env, log: {
-  info: (obj: unknown, msg?: string) => void
-  warn: (obj: unknown, msg?: string) => void
-  error?: (obj: unknown, msg?: string) => void
-}): Promise<void> {
-  let count = 0
-  try {
-    const [row] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(user)
-    count = row?.count ?? 0
-  } catch (error) {
-    if (isMissingRelationError(error)) {
-      const message =
-        "Auth tables missing — apply schema with db:push or restart after migrate"
-      log.error?.({ err: error }, message)
-      throw new Error(message)
-    }
-    throw error
-  }
+async function ensureOwnerGrants(db: Db, userId: string): Promise<void> {
+  const existing = await db
+    .select({ permission: permissionGrants.permission })
+    .from(permissionGrants)
+    .where(
+      and(
+        eq(permissionGrants.userId, userId),
+        eq(permissionGrants.scopeType, "global")
+      )
+    )
 
-  if (count > 0) {
-    log.info({ count }, "Owner seed skipped — users already exist")
+  const have = new Set(existing.map((row) => row.permission))
+  const missing = ALL_PERMISSIONS.filter((permission) => !have.has(permission))
+  if (missing.length === 0) {
     return
   }
 
-  const userId = createId("usr")
   const now = new Date()
-  const passwordHash = await hashPassword(env.OWNER_PASSWORD)
-
-  await db.insert(user).values({
-    id: userId,
-    name: env.OWNER_NAME,
-    email: env.OWNER_EMAIL.toLowerCase(),
-    emailVerified: true,
-    rolePreset: ROLE_PRESETS.owner,
-    createdAt: now,
-    updatedAt: now
-  })
-
-  await db.insert(account).values({
-    id: createId("acc"),
-    accountId: userId,
-    providerId: "credential",
-    userId,
-    password: passwordHash,
-    createdAt: now,
-    updatedAt: now
-  })
-
-  const grants: PermissionGrant[] = ALL_PERMISSIONS.map((permission) => ({
+  const grants: PermissionGrant[] = missing.map((permission) => ({
     permission,
     scopeType: "global",
     instanceId: null
@@ -93,8 +60,114 @@ export async function seedOwnerIfNeeded(db: Db, env: Env, log: {
       createdAt: now
     }))
   )
+}
 
-  log.info({ email: env.OWNER_EMAIL, userId }, "Seeded Owner user")
+/**
+ * Bootstrap owner from OWNER_* env.
+ * Creates the account when missing; always syncs password/name/role from env
+ * so local/NAS restarts recover from a drifted hash without manual SQL.
+ */
+export async function seedOwnerIfNeeded(
+  db: Db,
+  env: Env,
+  log: {
+    info: (obj: unknown, msg?: string) => void
+    warn: (obj: unknown, msg?: string) => void
+    error?: (obj: unknown, msg?: string) => void
+  }
+): Promise<void> {
+  const email = env.OWNER_EMAIL.toLowerCase()
+  const now = new Date()
+
+  try {
+    await db.select({ count: sql<number>`count(*)::int` }).from(user)
+  } catch (error) {
+    if (isMissingRelationError(error)) {
+      const message =
+        "Auth tables missing — apply schema with db:push or restart after migrate"
+      log.error?.({ err: error }, message)
+      throw new Error(message)
+    }
+    throw error
+  }
+
+  const passwordHash = await hashPassword(env.OWNER_PASSWORD)
+  const [existing] = await db
+    .select()
+    .from(user)
+    .where(eq(user.email, email))
+    .limit(1)
+
+  if (!existing) {
+    const userId = createId("usr")
+
+    await db.insert(user).values({
+      id: userId,
+      name: env.OWNER_NAME,
+      email,
+      emailVerified: true,
+      rolePreset: ROLE_PRESETS.owner,
+      createdAt: now,
+      updatedAt: now
+    })
+
+    await db.insert(account).values({
+      id: createId("acc"),
+      accountId: userId,
+      providerId: "credential",
+      userId,
+      password: passwordHash,
+      createdAt: now,
+      updatedAt: now
+    })
+
+    await ensureOwnerGrants(db, userId)
+    log.info({ email, userId }, "Seeded Owner user")
+    return
+  }
+
+  const userId = existing.id
+
+  await db
+    .update(user)
+    .set({
+      name: env.OWNER_NAME,
+      emailVerified: true,
+      rolePreset: ROLE_PRESETS.owner,
+      updatedAt: now
+    })
+    .where(eq(user.id, userId))
+
+  const [cred] = await db
+    .select()
+    .from(account)
+    .where(
+      and(eq(account.userId, userId), eq(account.providerId, "credential"))
+    )
+    .limit(1)
+
+  if (cred) {
+    await db
+      .update(account)
+      .set({
+        password: passwordHash,
+        updatedAt: now
+      })
+      .where(eq(account.id, cred.id))
+  } else {
+    await db.insert(account).values({
+      id: createId("acc"),
+      accountId: userId,
+      providerId: "credential",
+      userId,
+      password: passwordHash,
+      createdAt: now,
+      updatedAt: now
+    })
+  }
+
+  await ensureOwnerGrants(db, userId)
+  log.info({ email, userId }, "Synced Owner credentials from OWNER_* env")
 }
 
 /** Ensure a user still has at least one owner after mutations. */

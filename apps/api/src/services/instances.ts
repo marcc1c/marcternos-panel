@@ -1,4 +1,4 @@
-import { mkdir, rm } from "node:fs/promises"
+import { mkdir, readdir, rm, stat } from "node:fs/promises"
 import path from "node:path"
 import { eq, inArray } from "drizzle-orm"
 import type { Env } from "../env.js"
@@ -7,6 +7,7 @@ import { instances, type InstanceRow } from "../db/schema.js"
 import { createId } from "../lib/ids.js"
 import { ApiError, notFound, validation } from "../lib/errors.js"
 import type { DockerService } from "./docker.js"
+import { getProperties } from "./properties.js"
 import { getSettings } from "./settings.js"
 
 const SOFTWARE = new Set([
@@ -217,6 +218,9 @@ export interface InstanceStatsDto {
   software: string
   mcPort: number
   onlinePlayers: number | null
+  worldName: string
+  worldSizeBytes: number | null
+  worldSizeLabel: string
 }
 
 function isLatestVersion(version: string): boolean {
@@ -224,7 +228,7 @@ function isLatestVersion(version: string): boolean {
   return v === "LATEST" || v === "LATESTRELEASE" || v === ""
 }
 
-function formatMemoryShort(bytes: number): string {
+function formatSizeShort(bytes: number): string {
   if (bytes >= 1024 ** 3) {
     const gb = bytes / 1024 ** 3
     return `${gb >= 10 ? gb.toFixed(0) : gb.toFixed(1)} GB`
@@ -232,13 +236,45 @@ function formatMemoryShort(bytes: number): string {
   if (bytes >= 1024 ** 2) {
     return `${Math.round(bytes / 1024 ** 2)} MB`
   }
+  if (bytes >= 1024) {
+    return `${Math.round(bytes / 1024)} KB`
+  }
   return `${bytes} B`
 }
 
-/** Live CPU/RAM + resolved MC version for the dashboard. */
+async function directorySizeBytes(dirPath: string): Promise<number | null> {
+  try {
+    const info = await stat(dirPath)
+    if (!info.isDirectory()) {
+      return info.size
+    }
+
+    let total = 0
+    const stack = [dirPath]
+    while (stack.length > 0) {
+      const current = stack.pop()!
+      const entries = await readdir(current, { withFileTypes: true })
+      for (const entry of entries) {
+        const full = path.join(current, entry.name)
+        if (entry.isDirectory()) {
+          stack.push(full)
+        } else if (entry.isFile()) {
+          const fileStat = await stat(full)
+          total += fileStat.size
+        }
+      }
+    }
+    return total
+  } catch {
+    return null
+  }
+}
+
+/** Live CPU/RAM + resolved MC version + world size for the dashboard. */
 export async function getInstanceStats(
   db: Db,
   docker: DockerService,
+  env: Env,
   id: string
 ): Promise<InstanceStatsDto> {
   const [row] = await db.select().from(instances).where(eq(instances.id, id)).limit(1)
@@ -252,6 +288,11 @@ export async function getInstanceStats(
     stats.resolvedVersion ||
     (isLatestVersion(configured) ? "—" : configured)
 
+  const { properties } = await getProperties(db, env, id)
+  const worldName = (properties["level-name"] || "world").trim() || "world"
+  const worldPath = path.join(env.DATA_ROOT, id, worldName)
+  const worldSizeBytes = await directorySizeBytes(worldPath)
+
   return {
     running: stats.running,
     cpuPercent: stats.cpuPercent,
@@ -261,10 +302,10 @@ export async function getInstanceStats(
     memoryLabel: stats.running
       ? [
           stats.memoryUsedBytes != null
-            ? formatMemoryShort(stats.memoryUsedBytes)
+            ? formatSizeShort(stats.memoryUsedBytes)
             : null,
           stats.memoryLimitBytes != null
-            ? formatMemoryShort(stats.memoryLimitBytes)
+            ? formatSizeShort(stats.memoryLimitBytes)
             : row.memory
         ]
           .filter(Boolean)
@@ -274,7 +315,11 @@ export async function getInstanceStats(
     displayVersion,
     software: row.software,
     mcPort: row.mcPort,
-    onlinePlayers: null
+    onlinePlayers: null,
+    worldName,
+    worldSizeBytes,
+    worldSizeLabel:
+      worldSizeBytes != null ? formatSizeShort(worldSizeBytes) : "—"
   }
 }
 

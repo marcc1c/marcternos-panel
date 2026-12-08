@@ -5,9 +5,18 @@ import {
   type FormEvent,
   useCallback,
   useEffect,
+  useMemo,
   useState
 } from "react"
-import { Folder, FileText, RefreshCw, Upload } from "lucide-react"
+import {
+  Archive,
+  ChevronRight,
+  FileText,
+  Folder,
+  Pencil,
+  RefreshCw,
+  Upload
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field, Input } from "@/components/ui/field"
 import { useI18n } from "@/i18n/locale-provider"
@@ -18,6 +27,10 @@ interface InstanceFilesPanelProps {
   instanceId: string
   canManage: boolean
   onError: (message: string | null) => void
+}
+
+function joinPath(base: string, name: string): string {
+  return base ? `${base}/${name}` : name
 }
 
 export function InstanceFilesPanel({
@@ -32,6 +45,15 @@ export function InstanceFilesPanel({
   const [editorPath, setEditorPath] = useState<string | null>(null)
   const [editorContent, setEditorContent] = useState("")
   const [newFolder, setNewFolder] = useState("")
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renameValue, setRenameValue] = useState("")
+
+  const crumbs = useMemo(() => {
+    if (!currentPath) {
+      return [] as string[]
+    }
+    return currentPath.split("/").filter(Boolean)
+  }, [currentPath])
 
   const load = useCallback(
     async (pathToLoad: string) => {
@@ -58,24 +80,18 @@ export function InstanceFilesPanel({
     void load(currentPath)
   }, [currentPath, load])
 
-  const openDir = (name: string) => {
-    const next = currentPath ? `${currentPath}/${name}` : name
+  const navigateTo = (path: string) => {
     setEditorPath(null)
-    setCurrentPath(next)
+    setRenaming(null)
+    setCurrentPath(path)
   }
 
-  const goUp = () => {
-    if (!currentPath) {
-      return
-    }
-    const parts = currentPath.split("/").filter(Boolean)
-    parts.pop()
-    setEditorPath(null)
-    setCurrentPath(parts.join("/"))
+  const openDir = (name: string) => {
+    navigateTo(joinPath(currentPath, name))
   }
 
   const openFile = async (name: string) => {
-    const filePath = currentPath ? `${currentPath}/${name}` : name
+    const filePath = joinPath(currentPath, name)
     setBusy(true)
     onError(null)
     try {
@@ -114,7 +130,7 @@ export function InstanceFilesPanel({
     if (!canManage) {
       return
     }
-    const target = currentPath ? `${currentPath}/${name}` : name
+    const target = joinPath(currentPath, name)
     if (!window.confirm(t("files.confirmDelete", { path: target }))) {
       return
     }
@@ -141,9 +157,7 @@ export function InstanceFilesPanel({
     if (!canManage || !newFolder.trim()) {
       return
     }
-    const target = currentPath
-      ? `${currentPath}/${newFolder.trim()}`
-      : newFolder.trim()
+    const target = joinPath(currentPath, newFolder.trim())
     setBusy(true)
     try {
       await apiFetch(`/api/instances/${instanceId}/files/mkdir`, {
@@ -189,21 +203,94 @@ export function InstanceFilesPanel({
     }
   }
 
+  const startRename = (name: string) => {
+    setRenaming(name)
+    setRenameValue(name)
+  }
+
+  const submitRename = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!canManage || !renaming || !renameValue.trim()) {
+      return
+    }
+    const fromPath = joinPath(currentPath, renaming)
+    setBusy(true)
+    onError(null)
+    try {
+      const result = await apiFetch<{ path: string }>(
+        `/api/instances/${instanceId}/files/rename`,
+        {
+          method: "POST",
+          body: { path: fromPath, newName: renameValue.trim() }
+        }
+      )
+      if (editorPath === fromPath) {
+        setEditorPath(result.path)
+      }
+      setRenaming(null)
+      setRenameValue("")
+      await load(currentPath)
+    } catch (err) {
+      onError(err instanceof Error ? err.message : t("files.renameError"))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const zipHref = (relative: string) =>
+    `${getApiBaseUrl()}/api/instances/${instanceId}/files/zip?path=${encodeURIComponent(relative)}`
+
   return (
     <section className="space-y-4" aria-label={t("files.aria")}>
+      <nav
+        className="flex flex-wrap items-center gap-1 text-sm"
+        aria-label={t("files.breadcrumbsAria")}
+      >
+        <button
+          type="button"
+          className="rounded-md px-1.5 py-0.5 font-medium text-accent-fg hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          onClick={() => navigateTo("")}
+        >
+          {t("files.rootShort")}
+        </button>
+        {crumbs.map((part, index) => {
+          const path = crumbs.slice(0, index + 1).join("/")
+          const isLast = index === crumbs.length - 1
+          return (
+            <span key={path} className="inline-flex items-center gap-1">
+              <ChevronRight className="size-3.5 text-muted" aria-hidden />
+              {isLast ? (
+                <span className="px-1.5 py-0.5 font-medium text-foreground">
+                  {part}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="rounded-md px-1.5 py-0.5 font-medium text-accent-fg hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  onClick={() => navigateTo(path)}
+                >
+                  {part}
+                </button>
+              )}
+            </span>
+          )
+        })}
+      </nav>
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted">
           /{currentPath || t("files.root")}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={goUp}
-            disabled={!currentPath || busy}
-          >
-            {t("files.up")}
-          </Button>
+          {currentPath ? (
+            <a
+              className="inline-flex items-center gap-1.5 rounded-lg bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground ring-1 ring-border hover:bg-surface-muted"
+              href={zipHref(currentPath)}
+            >
+              <Archive className="size-3.5" aria-hidden />
+              {t("files.zipFolder")}
+            </a>
+          ) : null}
           <Button
             size="sm"
             variant="secondary"
@@ -241,54 +328,105 @@ export function InstanceFilesPanel({
         </div>
       ) : null}
 
+      {renaming ? (
+        <form
+          onSubmit={(event) => void submitRename(event)}
+          className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-surface/60 p-3"
+        >
+          <Field
+            label={t("files.renameLabel", { name: renaming })}
+            htmlFor="file-rename"
+            className="min-w-[12rem] flex-1"
+          >
+            <Input
+              id="file-rename"
+              value={renameValue}
+              onChange={(event) => setRenameValue(event.target.value)}
+              autoFocus
+            />
+          </Field>
+          <Button type="submit" size="sm" disabled={busy || !renameValue.trim()}>
+            {t("files.renameSave")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => setRenaming(null)}
+          >
+            {t("common.cancel")}
+          </Button>
+        </form>
+      ) : null}
+
       <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-surface/85 ring-1 ring-border">
         {entries.length === 0 ? (
           <li className="px-4 py-6 text-sm text-muted">{t("files.empty")}</li>
         ) : null}
-        {entries.map((entry) => (
-          <li
-            key={entry.name}
-            className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
-          >
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 text-left text-sm font-medium text-foreground hover:underline"
-              onClick={() =>
-                entry.type === "dir"
-                  ? openDir(entry.name)
-                  : void openFile(entry.name)
-              }
+        {entries.map((entry) => {
+          const entryPath = joinPath(currentPath, entry.name)
+          return (
+            <li
+              key={entry.name}
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
             >
-              {entry.type === "dir" ? (
-                <Folder className="size-4 text-amber-700" aria-hidden />
-              ) : (
-                <FileText className="size-4 text-muted" aria-hidden />
-              )}
-              {entry.name}
-            </button>
-            <div className="flex items-center gap-2 text-xs text-muted">
-              {entry.type === "file" ? (
-                <a
-                  className="font-medium text-accent-fg hover:underline"
-                  href={`${getApiBaseUrl()}/api/instances/${instanceId}/files/download?path=${encodeURIComponent(
-                    currentPath ? `${currentPath}/${entry.name}` : entry.name
-                  )}`}
-                >
-                  {t("files.download")}
-                </a>
-              ) : null}
-              {canManage ? (
-                <button
-                  type="button"
-                  className="font-medium text-danger-fg hover:underline"
-                  onClick={() => void handleDelete(entry.name)}
-                >
-                  {t("files.delete")}
-                </button>
-              ) : null}
-            </div>
-          </li>
-        ))}
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 text-left text-sm font-medium text-foreground hover:underline"
+                onClick={() =>
+                  entry.type === "dir"
+                    ? openDir(entry.name)
+                    : void openFile(entry.name)
+                }
+              >
+                {entry.type === "dir" ? (
+                  <Folder className="size-4 text-accent-fg" aria-hidden />
+                ) : (
+                  <FileText className="size-4 text-muted" aria-hidden />
+                )}
+                {entry.name}
+              </button>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                {entry.type === "file" ? (
+                  <a
+                    className="font-medium text-accent-fg hover:underline"
+                    href={`${getApiBaseUrl()}/api/instances/${instanceId}/files/download?path=${encodeURIComponent(entryPath)}`}
+                  >
+                    {t("files.download")}
+                  </a>
+                ) : (
+                  <a
+                    className="inline-flex items-center gap-1 font-medium text-accent-fg hover:underline"
+                    href={zipHref(entryPath)}
+                    title={t("files.zipFolder")}
+                  >
+                    <Archive className="size-3.5" aria-hidden />
+                    {t("files.zip")}
+                  </a>
+                )}
+                {canManage ? (
+                  <>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
+                      onClick={() => startRename(entry.name)}
+                    >
+                      <Pencil className="size-3" aria-hidden />
+                      {t("files.rename")}
+                    </button>
+                    <button
+                      type="button"
+                      className="font-medium text-danger-fg hover:underline"
+                      onClick={() => void handleDelete(entry.name)}
+                    >
+                      {t("files.delete")}
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            </li>
+          )
+        })}
       </ul>
 
       {editorPath ? (

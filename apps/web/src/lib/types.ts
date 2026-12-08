@@ -148,6 +148,9 @@ export interface InstanceStats {
   software: string
   mcPort: number
   onlinePlayers: number | null
+  worldName: string
+  worldSizeBytes: number | null
+  worldSizeLabel: string
 }
 
 export interface LogsResponse {

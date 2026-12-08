@@ -2,12 +2,15 @@ import {
   mkdir,
   readdir,
   readFile,
+  rename,
   rm,
   stat,
   writeFile
 } from "node:fs/promises"
 import { createReadStream, createWriteStream } from "node:fs"
+import { createRequire } from "node:module"
 import path from "node:path"
+import { PassThrough } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { eq } from "drizzle-orm"
 import type { Db } from "../db/index.js"
@@ -15,6 +18,11 @@ import { instances } from "../db/schema.js"
 import type { Env } from "../env.js"
 import { notFound, validation } from "../lib/errors.js"
 import { resolveUnderRoot, toRelativePosix } from "../lib/safe-path.js"
+
+// archiver is CJS; default ESM import breaks under Node 22 + "type": "module"
+const require = createRequire(import.meta.url)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const archiver = require("archiver") as any
 
 const TEXT_MAX_BYTES = 1_000_000
 
@@ -193,5 +201,95 @@ export async function saveUpload(
   return {
     path: toRelativePosix(root, target),
     size: info.size
+  }
+}
+
+function assertSafeBaseName(name: string): string {
+  const safe = path.basename(name.trim())
+  if (!safe || safe === "." || safe === "..") {
+    throw validation("Invalid file name")
+  }
+  if (safe.includes("/") || safe.includes("\\")) {
+    throw validation("Invalid file name")
+  }
+  return safe
+}
+
+/** Rename a file or folder under the instance root (no path traversal). */
+export async function renamePath(
+  db: Db,
+  env: Env,
+  instanceId: string,
+  fromRelative: string,
+  toName: string
+) {
+  await requireInstance(db, instanceId)
+  if (!fromRelative || fromRelative === "." || fromRelative === "/") {
+    throw validation("Cannot rename instance root")
+  }
+
+  const root = rootFor(env, instanceId)
+  const fromAbs = resolveUnderRoot(root, fromRelative)
+  const fromInfo = await stat(fromAbs).catch(() => null)
+  if (!fromInfo) {
+    throw notFound("Path not found")
+  }
+
+  const newBase = assertSafeBaseName(toName)
+  const parentRel = toRelativePosix(root, path.dirname(fromAbs))
+  const toRel = parentRel ? `${parentRel}/${newBase}` : newBase
+  const toAbs = resolveUnderRoot(root, toRel)
+
+  if (fromAbs === toAbs) {
+    return { path: toRelativePosix(root, toAbs), ok: true as const }
+  }
+
+  const exists = await stat(toAbs).catch(() => null)
+  if (exists) {
+    throw validation("A file or folder with that name already exists")
+  }
+
+  await rename(fromAbs, toAbs)
+  return { path: toRelativePosix(root, toAbs), ok: true as const }
+}
+
+/** Stream a directory (or single file) as a zip under the instance root. */
+export async function openZipDownloadStream(
+  db: Db,
+  env: Env,
+  instanceId: string,
+  relativePath: string
+) {
+  await requireInstance(db, instanceId)
+  const root = rootFor(env, instanceId)
+  const target = resolveUnderRoot(root, relativePath || "")
+  const info = await stat(target).catch(() => null)
+  if (!info) {
+    throw notFound("Path not found")
+  }
+
+  const baseName = path.basename(target) || instanceId
+  const fileName = info.isDirectory()
+    ? `${baseName}.zip`
+    : `${baseName}.zip`
+  const pass = new PassThrough()
+  const archive = archiver("zip", { zlib: { level: 6 } })
+
+  archive.on("error", (error: Error) => {
+    pass.destroy(error)
+  })
+  archive.pipe(pass)
+
+  if (info.isDirectory()) {
+    archive.directory(target, baseName)
+  } else {
+    archive.file(target, { name: baseName })
+  }
+
+  void archive.finalize()
+
+  return {
+    stream: pass,
+    fileName
   }
 }

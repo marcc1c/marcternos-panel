@@ -47,6 +47,11 @@ async function proxyRequest(
     }
   }
 
+  // Better Auth rejects auth writes without Origin; synthesize from the panel URL.
+  if (!headers.has("origin")) {
+    headers.set("origin", request.nextUrl.origin)
+  }
+
   const host = request.headers.get("host")
   if (host) {
     headers.set("x-forwarded-host", host)

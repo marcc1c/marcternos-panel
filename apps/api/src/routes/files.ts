@@ -12,7 +12,9 @@ import {
   deletePath,
   listFiles,
   openDownloadStream,
+  openZipDownloadStream,
   readTextFile,
+  renamePath,
   saveUpload,
   writeTextFile
 } from "../services/files.js"
@@ -75,6 +77,34 @@ export async function registerFileRoutes(
     )
     reply.header("Content-Length", String(file.size))
     return reply.send(file.stream)
+  })
+
+  app.get("/api/instances/:id/files/zip", async (request, reply) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.FILES_VIEW, id)
+    const pathQuery = (request.query as { path?: string }).path ?? ""
+    const zip = await openZipDownloadStream(deps.db, deps.env, id, pathQuery)
+    reply.header("Content-Type", "application/zip")
+    reply.header(
+      "Content-Disposition",
+      `attachment; filename="${zip.fileName}"`
+    )
+    return reply.send(zip.stream)
+  })
+
+  app.post("/api/instances/:id/files/rename", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.FILES_MANAGE, id)
+    const body =
+      request.body && typeof request.body === "object"
+        ? (request.body as { path?: string; newName?: string })
+        : {}
+    if (!body.path || !body.newName) {
+      throw validation("path and newName are required")
+    }
+    return renamePath(deps.db, deps.env, id, body.path, body.newName)
   })
 
   app.post("/api/instances/:id/files/mkdir", async (request) => {

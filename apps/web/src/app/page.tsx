@@ -196,15 +196,23 @@ export default function ServersPage() {
           </p>
 
           {canCreate ? (
-            <Button
-              variant={showForm ? "secondary" : "primary"}
-              onClick={() => setShowForm((value) => !value)}
-              aria-expanded={showForm}
-              aria-controls="create-instance-form"
-            >
-              <Plus className="size-4" aria-hidden />
-              {showForm ? t("common.closeForm") : t("servers.create")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/servers/new"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-sm font-medium text-white transition hover:bg-accent-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              >
+                <Plus className="size-4" aria-hidden />
+                {t("servers.createWizard")}
+              </Link>
+              <Button
+                variant={showForm ? "secondary" : "ghost"}
+                onClick={() => setShowForm((value) => !value)}
+                aria-expanded={showForm}
+                aria-controls="create-instance-form"
+              >
+                {showForm ? t("common.closeForm") : t("servers.quickCreate")}
+              </Button>
+            </div>
           ) : null}
         </div>
 

@@ -1,9 +1,26 @@
-import { access } from "node:fs/promises"
+import { access, readFile } from "node:fs/promises"
 import { constants as fsConstants } from "node:fs"
+import path from "node:path"
 import Docker from "dockerode"
 import type { Env } from "../env.js"
 import { ApiError, conflict, dockerUnavailable } from "../lib/errors.js"
 import type { InstanceRow } from "../db/schema.js"
+
+function parseServerProperties(raw: string): Record<string, string> {
+  const props: Record<string, string> = {}
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith("#")) {
+      continue
+    }
+    const eq = trimmed.indexOf("=")
+    if (eq === -1) {
+      continue
+    }
+    props[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1)
+  }
+  return props
+}
 
 export type DockerStatus =
   | "running"
@@ -274,6 +291,32 @@ export function createDockerService(env: Env): DockerService {
     const jvmArgs = (instance.jvmArgs ?? "").trim()
     if (jvmArgs) {
       envVars.push(`JVM_OPTS=${jvmArgs}`)
+    }
+
+    // Honor world options written to server.properties before first boot (create-world wizard).
+    try {
+      const propsPath = path.join(env.DATA_ROOT, instance.id, "server.properties")
+      const raw = await readFile(propsPath, "utf8")
+      const props = parseServerProperties(raw)
+      if (props["level-seed"]?.trim()) {
+        envVars.push(`SEED=${props["level-seed"].trim()}`)
+      }
+      if (props["level-type"]?.trim()) {
+        envVars.push(`LEVEL_TYPE=${props["level-type"].trim()}`)
+      }
+      if (props["level-name"]?.trim()) {
+        envVars.push(`LEVEL=${props["level-name"].trim()}`)
+      }
+      if (props["generate-structures"] !== undefined) {
+        envVars.push(
+          `GENERATE_STRUCTURES=${props["generate-structures"] === "true" ? "true" : "false"}`
+        )
+      }
+      if (props["generate-bonus-chest"] === "true") {
+        envVars.push("BONUS_CHEST=TRUE")
+      }
+    } catch {
+      // No properties yet — itzg defaults
     }
 
     const container = await docker.createContainer({

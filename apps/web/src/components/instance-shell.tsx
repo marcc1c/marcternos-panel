@@ -4,7 +4,6 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   Archive,
-  ArrowLeft,
   FolderOpen,
   Gauge,
   LogOut,
@@ -18,12 +17,10 @@ import {
   Users
 } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
-import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { useInstance } from "@/components/instance-provider"
 import { useI18n } from "@/i18n/locale-provider"
 import { useAuth } from "@/lib/auth-context"
-import { INSTANCE_SOFTWARE_LABELS } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 interface NavItem {
@@ -43,7 +40,6 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
     instance,
     error,
     busy,
-    stats,
     canStart,
     canStop,
     canRestart,
@@ -119,16 +115,8 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-1 flex-col lg:flex-row">
       <aside className="flex w-full shrink-0 flex-col border-b border-border bg-background lg:sticky lg:top-0 lg:h-screen lg:w-[250px] lg:border-b-0 lg:border-r">
-        <div className="flex flex-col gap-3 p-5 sm:p-6">
-          <BrandLogo size="sm" priority />
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-[13px] font-bold text-accent-fg transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            tabIndex={0}
-          >
-            <ArrowLeft className="size-3.5" aria-hidden />
-            {t("instance.back")}
-          </Link>
+        <div className="p-5 sm:p-6">
+          <BrandLogo size="md" priority />
         </div>
 
         <nav
@@ -179,28 +167,10 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-surface/40 px-4 py-4 backdrop-blur sm:px-6 lg:px-10">
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0">
             <h1 className="truncate font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {instance?.name ?? t("instance.fallbackTitle")}
             </h1>
-            {instance ? (
-              <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-                <StatusBadge status={instance.status} />
-                <span>
-                  {INSTANCE_SOFTWARE_LABELS[instance.software] ??
-                    instance.software}{" "}
-                  ·{" "}
-                  {stats?.displayVersion &&
-                  stats.displayVersion !== "—" &&
-                  stats.displayVersion.toUpperCase() !== "LATEST"
-                    ? stats.displayVersion
-                    : instance.version.toUpperCase() === "LATEST"
-                      ? t("common.emDash")
-                      : instance.version}{" "}
-                  · :{instance.mcPort}
-                </span>
-              </div>
-            ) : null}
           </div>
 
           <div className="glass-card flex flex-wrap items-center gap-2 rounded-2xl px-3 py-2">

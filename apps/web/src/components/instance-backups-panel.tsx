@@ -1,7 +1,7 @@
 "use client"
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react"
-import { RefreshCw } from "lucide-react"
+import { ChevronDown, Plus, RefreshCw, Settings2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field, Input } from "@/components/ui/field"
 import { useI18n } from "@/i18n/locale-provider"
@@ -36,6 +36,8 @@ export function InstanceBackupsPanel({
   const [bucket, setBucket] = useState<Bucket>("normal")
   const [data, setData] = useState<BackupsResponse | null>(null)
   const [info, setInfo] = useState<string | null>(null)
+  const [showCreate, setShowCreate] = useState(false)
+  const [showAdvanced, setShowAdvanced] = useState(false)
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [settingsForm, setSettingsForm] = useState<BackupSettings>({
@@ -59,9 +61,7 @@ export function InstanceBackupsPanel({
         setSettingsForm(response.settings)
       }
     } catch (err) {
-      onError(
-        err instanceof Error ? err.message : t("backups.loadError")
-      )
+      onError(err instanceof Error ? err.message : t("backups.loadError"))
     }
   }, [instanceId, onError, t])
 
@@ -75,11 +75,6 @@ export function InstanceBackupsPanel({
     }
     return bucket === "normal" ? data.normal.backups : data.preRestore.backups
   }, [bucket, data])
-
-  const activeTotal =
-    bucket === "normal"
-      ? (data?.normal.totalSizeBytes ?? 0)
-      : (data?.preRestore.totalSizeBytes ?? 0)
 
   const handleCreate = (event: FormEvent) => {
     event.preventDefault()
@@ -103,6 +98,8 @@ export function InstanceBackupsPanel({
         )
         setTitle("")
         setDescription("")
+        setShowCreate(false)
+        setBucket("normal")
         setInfo(
           created.message ??
             t("backups.created", { size: formatBytes(created.sizeBytes) })
@@ -110,9 +107,7 @@ export function InstanceBackupsPanel({
         await onInstanceChanged()
         await loadBackups()
       } catch (err) {
-        onError(
-          err instanceof Error ? err.message : t("backups.createError")
-        )
+        onError(err instanceof Error ? err.message : t("backups.createError"))
       } finally {
         setBusy(false)
       }
@@ -161,60 +156,65 @@ export function InstanceBackupsPanel({
 
   return (
     <section className="space-y-4" aria-label={t("backups.aria")}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-1 text-sm text-muted">
-          <p>
-            {t("backups.introBefore")}{" "}
-            <strong className="font-medium text-foreground">
-              {t("backups.introStrong")}
-            </strong>
-            {t("backups.introAfter")}
-          </p>
-          <p>
-            {t("backups.totalFolder")}{" "}
-            <strong className="font-medium text-foreground">
-              {formatBytes(data?.totalSizeBytes ?? 0)}
-            </strong>
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface p-1"
+          role="tablist"
+          aria-label={t("backups.typeAria")}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={bucket === "normal"}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+              bucket === "normal"
+                ? "bg-accent text-white"
+                : "text-muted hover:bg-surface-muted hover:text-foreground"
+            )}
+            onClick={() => setBucket("normal")}
+          >
+            {t("backups.tabNormal", { count: data?.normal.count ?? 0 })}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={bucket === "pre_restore"}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+              bucket === "pre_restore"
+                ? "bg-accent text-white"
+                : "text-muted hover:bg-surface-muted hover:text-foreground"
+            )}
+            onClick={() => setBucket("pre_restore")}
+          >
+            {t("backups.tabPreRestore", {
+              count: data?.preRestore.count ?? 0
+            })}
+          </button>
         </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => void loadBackups()}
-          disabled={busy}
-        >
-          <RefreshCw className="size-3.5" aria-hidden />
-          {t("common.refresh")}
-        </Button>
-      </div>
 
-      <div
-        className="flex flex-wrap gap-2"
-        role="tablist"
-        aria-label={t("backups.typeAria")}
-      >
-        <Button
-          size="sm"
-          variant={bucket === "normal" ? "primary" : "secondary"}
-          aria-selected={bucket === "normal"}
-          onClick={() => setBucket("normal")}
-        >
-          {t("backups.normals", {
-            count: data?.normal.count ?? 0,
-            size: formatBytes(data?.normal.totalSizeBytes ?? 0)
-          })}
-        </Button>
-        <Button
-          size="sm"
-          variant={bucket === "pre_restore" ? "primary" : "secondary"}
-          aria-selected={bucket === "pre_restore"}
-          onClick={() => setBucket("pre_restore")}
-        >
-          {t("backups.preRestore", {
-            count: data?.preRestore.count ?? 0,
-            size: formatBytes(data?.preRestore.totalSizeBytes ?? 0)
-          })}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void loadBackups()}
+            disabled={busy}
+            aria-label={t("common.refresh")}
+          >
+            <RefreshCw className="size-3.5" aria-hidden />
+          </Button>
+          {canEdit && bucket === "normal" ? (
+            <Button
+              size="sm"
+              onClick={() => setShowCreate((open) => !open)}
+              aria-expanded={showCreate}
+            >
+              <Plus className="size-3.5" aria-hidden />
+              {t("backups.newBackup")}
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {info ? (
@@ -226,93 +226,9 @@ export function InstanceBackupsPanel({
         </p>
       ) : null}
 
-      {canEdit ? (
+      {canEdit && bucket === "normal" && showCreate ? (
         <form
-          className="space-y-3 rounded-2xl bg-surface/85 p-4 ring-1 ring-border"
-          onSubmit={handleSaveSettings}
-        >
-          <p className="text-sm font-medium text-foreground">
-            {t("backups.autoTitle")}
-          </p>
-          <label className="flex items-center gap-2 text-sm text-foreground">
-            <input
-              type="checkbox"
-              checked={settingsForm.autoEnabled}
-              onChange={(event) =>
-                setSettingsForm((prev) => ({
-                  ...prev,
-                  autoEnabled: event.target.checked
-                }))
-              }
-            />
-            {t("backups.autoEnable")}
-          </label>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label={t("backups.intervalHours")} htmlFor="bk-interval">
-              <Input
-                id="bk-interval"
-                type="number"
-                min={1}
-                max={720}
-                value={settingsForm.intervalHours}
-                onChange={(event) =>
-                  setSettingsForm((prev) => ({
-                    ...prev,
-                    intervalHours: Number(event.target.value) || 24
-                  }))
-                }
-              />
-            </Field>
-            <Field label={t("backups.retainNormal")} htmlFor="bk-retain-normal">
-              <Input
-                id="bk-retain-normal"
-                type="number"
-                min={1}
-                max={100}
-                value={settingsForm.retainNormal}
-                onChange={(event) =>
-                  setSettingsForm((prev) => ({
-                    ...prev,
-                    retainNormal: Number(event.target.value) || 10
-                  }))
-                }
-              />
-            </Field>
-            <Field
-              label={t("backups.retainPreRestore")}
-              htmlFor="bk-retain-pre"
-            >
-              <Input
-                id="bk-retain-pre"
-                type="number"
-                min={1}
-                max={100}
-                value={settingsForm.retainPreRestore}
-                onChange={(event) =>
-                  setSettingsForm((prev) => ({
-                    ...prev,
-                    retainPreRestore: Number(event.target.value) || 5
-                  }))
-                }
-              />
-            </Field>
-          </div>
-          {settingsForm.lastAutoAt ? (
-            <p className="text-xs text-muted">
-              {t("backups.lastAuto", {
-                date: new Date(settingsForm.lastAutoAt).toLocaleString(locale)
-              })}
-            </p>
-          ) : null}
-          <Button type="submit" size="sm" disabled={busy}>
-            {t("backups.saveSettings")}
-          </Button>
-        </form>
-      ) : null}
-
-      {canEdit && bucket === "normal" ? (
-        <form
-          className="flex flex-col gap-3 rounded-2xl bg-surface/85 p-4 ring-1 ring-border"
+          className="glass-card space-y-3 rounded-2xl p-4"
           onSubmit={handleCreate}
         >
           <div className="grid gap-3 sm:grid-cols-2">
@@ -333,25 +249,24 @@ export function InstanceBackupsPanel({
               />
             </Field>
           </div>
-          <Button type="submit" disabled={busy}>
-            {t("backups.create")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy}>
+              {t("backups.create")}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setShowCreate(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+          </div>
         </form>
       ) : null}
 
-      <p className="text-sm text-muted">
-        {t("backups.viewCurrent")}{" "}
-        <strong className="font-medium text-foreground">
-          {bucket === "normal"
-            ? t("backups.viewNormal")
-            : t("backups.viewPreRestore")}
-        </strong>{" "}
-        · {activeList.length} · {formatBytes(activeTotal)}
-      </p>
-
       <ul className="space-y-3">
         {activeList.length === 0 ? (
-          <li className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
+          <li className="glass-card rounded-2xl px-4 py-8 text-center text-muted">
             {bucket === "normal"
               ? t("backups.emptyNormal")
               : t("backups.emptyPreRestore")}
@@ -360,28 +275,17 @@ export function InstanceBackupsPanel({
         {activeList.map((backup) => (
           <li
             key={backup.id}
-            className="flex flex-col gap-3 rounded-2xl bg-surface/85 p-4 ring-1 ring-border"
+            className="glass-card flex flex-col gap-3 rounded-2xl p-4"
           >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="text-sm text-foreground">
-                <p className="font-medium text-foreground">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="truncate font-medium text-foreground">
                   {backup.title || backup.fileName}
                 </p>
-                <p className="text-xs uppercase tracking-wide text-muted">
-                  {kindLabel(backup.kind)}
+                <p className="mt-1 text-sm text-muted">
+                  {kindLabel(backup.kind)} · {formatBytes(backup.sizeBytes)} ·{" "}
+                  {new Date(backup.createdAt).toLocaleString(locale)}
                 </p>
-                <p>
-                  {t("backups.weight")}{" "}
-                  <strong className="font-medium text-foreground">
-                    {formatBytes(backup.sizeBytes)}
-                  </strong>{" "}
-                  · {new Date(backup.createdAt).toLocaleString(locale)}
-                  {backup.createdByEmail ? ` · ${backup.createdByEmail}` : ""}
-                </p>
-                {backup.description ? (
-                  <p className="text-muted">{backup.description}</p>
-                ) : null}
-                <p className="text-xs text-muted">{backup.fileName}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <a
@@ -479,9 +383,7 @@ export function InstanceBackupsPanel({
 
             {editingId === backup.id && canEdit ? (
               <form
-                className={cn(
-                  "grid gap-3 rounded-xl bg-surface-muted p-3 ring-1 ring-border sm:grid-cols-[1fr_1fr_auto]"
-                )}
+                className="grid gap-3 rounded-xl bg-surface-muted p-3 ring-1 ring-border sm:grid-cols-[1fr_1fr_auto]"
                 onSubmit={(event) => {
                   event.preventDefault()
                   void (async () => {
@@ -548,6 +450,116 @@ export function InstanceBackupsPanel({
           </li>
         ))}
       </ul>
+
+      {canEdit ? (
+        <div className="glass-card overflow-hidden rounded-2xl">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium text-foreground transition hover:bg-surface-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            aria-expanded={showAdvanced}
+            onClick={() => setShowAdvanced((open) => !open)}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Settings2 className="size-4 text-muted" aria-hidden />
+              {t("backups.advancedTitle")}
+            </span>
+            <ChevronDown
+              className={cn(
+                "size-4 text-muted transition",
+                showAdvanced && "rotate-180"
+              )}
+              aria-hidden
+            />
+          </button>
+
+          {showAdvanced ? (
+            <form
+              className="space-y-3 border-t border-border px-4 py-4"
+              onSubmit={handleSaveSettings}
+            >
+              <p className="text-sm text-muted">{t("backups.advancedHint")}</p>
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.autoEnabled}
+                  onChange={(event) =>
+                    setSettingsForm((prev) => ({
+                      ...prev,
+                      autoEnabled: event.target.checked
+                    }))
+                  }
+                />
+                {t("backups.autoEnable")}
+              </label>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label={t("backups.intervalHours")} htmlFor="bk-interval">
+                  <Input
+                    id="bk-interval"
+                    type="number"
+                    min={1}
+                    max={720}
+                    value={settingsForm.intervalHours}
+                    onChange={(event) =>
+                      setSettingsForm((prev) => ({
+                        ...prev,
+                        intervalHours: Number(event.target.value) || 24
+                      }))
+                    }
+                  />
+                </Field>
+                <Field
+                  label={t("backups.retainNormal")}
+                  htmlFor="bk-retain-normal"
+                >
+                  <Input
+                    id="bk-retain-normal"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={settingsForm.retainNormal}
+                    onChange={(event) =>
+                      setSettingsForm((prev) => ({
+                        ...prev,
+                        retainNormal: Number(event.target.value) || 10
+                      }))
+                    }
+                  />
+                </Field>
+                <Field
+                  label={t("backups.retainPreRestore")}
+                  htmlFor="bk-retain-pre"
+                >
+                  <Input
+                    id="bk-retain-pre"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={settingsForm.retainPreRestore}
+                    onChange={(event) =>
+                      setSettingsForm((prev) => ({
+                        ...prev,
+                        retainPreRestore: Number(event.target.value) || 5
+                      }))
+                    }
+                  />
+                </Field>
+              </div>
+              {settingsForm.lastAutoAt ? (
+                <p className="text-xs text-muted">
+                  {t("backups.lastAuto", {
+                    date: new Date(settingsForm.lastAutoAt).toLocaleString(
+                      locale
+                    )
+                  })}
+                </p>
+              ) : null}
+              <Button type="submit" size="sm" disabled={busy}>
+                {t("backups.saveSettings")}
+              </Button>
+            </form>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   )
 }

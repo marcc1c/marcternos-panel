@@ -39,7 +39,7 @@ export function registerOpsRoutes(
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.INSTANCE_VIEW, id)
-    return getInstanceStats(deps.db, deps.docker, id)
+    return getInstanceStats(deps.db, deps.docker, deps.env, id)
   })
 
   app.get("/api/instances/:id/logs", async (request) => {

@@ -65,14 +65,8 @@ export default function LoginPage() {
       </div>
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-8 px-4 py-12 sm:px-6">
-        <div className="space-y-3 text-center">
-          <div className="flex justify-center">
-            <BrandLogo href={false} size="lg" priority />
-          </div>
-          <p className="font-[family-name:var(--font-display)] text-lg font-medium tracking-tight text-foreground sm:text-xl">
-            {t("login.headline")}
-          </p>
-          <p className="text-muted">{t("login.subtitle")}</p>
+        <div className="flex justify-center">
+          <BrandLogo href={false} size="lg" priority />
         </div>
 
         <form

@@ -8,7 +8,7 @@ import { ensureSchema } from "./db/ensure-schema.js"
 import { createDb } from "./db/index.js"
 import { runDbPush } from "./db/run-db-push.js"
 import { waitForDb } from "./db/wait-for-db.js"
-import { loadEnv } from "./env.js"
+import { loadEnv, resolveApiBaseUrl } from "./env.js"
 import { ApiError, errorBody } from "./lib/errors.js"
 import { registerAddonRoutes } from "./routes/addons.js"
 import { registerAuditRoutes } from "./routes/audit.js"
@@ -35,8 +35,27 @@ async function main() {
     trustProxy: env.TRUST_PROXY
   })
 
+  const corsOrigins = new Set<string>([env.BASE_URL.replace(/\/$/, "")])
+  try {
+    const base = new URL(env.BASE_URL)
+    const altHost =
+      base.hostname === "localhost"
+        ? "127.0.0.1"
+        : base.hostname === "127.0.0.1"
+          ? "localhost"
+          : null
+    if (altHost) {
+      corsOrigins.add(
+        `${base.protocol}//${altHost}${base.port ? `:${base.port}` : ""}`
+      )
+    }
+  } catch {
+    // keep BASE_URL only
+  }
+  corsOrigins.add(resolveApiBaseUrl(env))
+
   await app.register(cors, {
-    origin: env.BASE_URL,
+    origin: [...corsOrigins],
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "Cookie"]

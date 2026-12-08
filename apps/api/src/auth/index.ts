@@ -8,6 +8,31 @@ import { createId } from "../lib/ids.js"
 
 export type Auth = ReturnType<typeof createAuth>
 
+function trustedPanelOrigins(env: Env): string[] {
+  const origins = new Set<string>()
+  const add = (raw: string | undefined) => {
+    if (!raw?.trim()) {
+      return
+    }
+    try {
+      const url = new URL(raw.includes("://") ? raw : `http://${raw}`)
+      origins.add(url.origin)
+      if (url.hostname === "localhost") {
+        origins.add(`${url.protocol}//127.0.0.1${url.port ? `:${url.port}` : ""}`)
+      }
+      if (url.hostname === "127.0.0.1") {
+        origins.add(`${url.protocol}//localhost${url.port ? `:${url.port}` : ""}`)
+      }
+    } catch {
+      // ignore malformed
+    }
+  }
+
+  add(env.BASE_URL)
+  add(resolveApiBaseUrl(env))
+  return [...origins]
+}
+
 /** Build the Better Auth instance for email/password + Drizzle. */
 export function createAuth(db: Db, env: Env) {
   const baseURL = resolveApiBaseUrl(env)
@@ -17,7 +42,7 @@ export function createAuth(db: Db, env: Env) {
     baseURL,
     basePath: "/api/auth",
     secret: env.AUTH_SECRET,
-    trustedOrigins: [env.BASE_URL],
+    trustedOrigins: trustedPanelOrigins(env),
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {
