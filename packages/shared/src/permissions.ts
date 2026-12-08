@@ -87,3 +87,147 @@ export interface PermissionGrant {
   scopeType: PermissionScopeType
   instanceId?: string | null
 }
+
+const permissionSet = new Set<string>(ALL_PERMISSIONS)
+const rolePresetSet = new Set<string>(Object.values(ROLE_PRESETS))
+
+/** Type guard for catalog permission strings. */
+export function isPermission(value: unknown): value is Permission {
+  return typeof value === "string" && permissionSet.has(value)
+}
+
+/** Type guard for role preset ids. */
+export function isRolePreset(value: unknown): value is RolePreset {
+  return typeof value === "string" && rolePresetSet.has(value)
+}
+
+/** Expand a role preset into global permission grants. */
+export function grantsFromPreset(preset: RolePreset): PermissionGrant[] {
+  return ROLE_PRESET_PERMISSIONS[preset].map((permission) => ({
+    permission,
+    scopeType: "global" as const,
+    instanceId: null
+  }))
+}
+
+/**
+ * Resolve the final grant set for create/update.
+ * Explicit `permissions` wins when provided; otherwise the preset is used.
+ */
+export function resolvePermissionGrants(input: {
+  rolePreset?: RolePreset | null
+  permissions?: PermissionGrant[] | null
+}): PermissionGrant[] {
+  if (input.permissions) {
+    return normalizeGrants(input.permissions)
+  }
+
+  if (input.rolePreset) {
+    return grantsFromPreset(input.rolePreset)
+  }
+
+  return []
+}
+
+/** Deduplicate grants by permission + scope + instance. */
+export function normalizeGrants(grants: PermissionGrant[]): PermissionGrant[] {
+  const map = new Map<string, PermissionGrant>()
+
+  for (const grant of grants) {
+    if (!isPermission(grant.permission)) {
+      continue
+    }
+
+    const scopeType = grant.scopeType === "instance" ? "instance" : "global"
+    const instanceId = scopeType === "instance" ? (grant.instanceId ?? null) : null
+    if (scopeType === "instance" && !instanceId) {
+      continue
+    }
+
+    const key = `${grant.permission}:${scopeType}:${instanceId ?? ""}`
+    map.set(key, {
+      permission: grant.permission,
+      scopeType,
+      instanceId
+    })
+  }
+
+  return [...map.values()]
+}
+
+/**
+ * Effective grants = stored grants ∪ preset (as global).
+ * Stored grants still win on exact key collisions via normalize.
+ */
+export function effectiveGrants(
+  rolePreset: RolePreset | null | undefined,
+  storedGrants: PermissionGrant[]
+): PermissionGrant[] {
+  const fromPreset = rolePreset ? grantsFromPreset(rolePreset) : []
+  return normalizeGrants([...fromPreset, ...storedGrants])
+}
+
+/**
+ * Check whether grants allow a permission.
+ * - Without `instanceId`: any matching grant (global or instance-scoped) counts.
+ * - With `instanceId`: global grant OR matching instance-scoped grant.
+ */
+export function hasPermission(
+  grants: PermissionGrant[],
+  permission: Permission,
+  instanceId?: string | null
+): boolean {
+  for (const grant of grants) {
+    if (grant.permission !== permission) {
+      continue
+    }
+
+    if (grant.scopeType === "global") {
+      return true
+    }
+
+    if (grant.scopeType !== "instance" || !grant.instanceId) {
+      continue
+    }
+
+    if (instanceId === undefined) {
+      return true
+    }
+
+    if (instanceId && grant.instanceId === instanceId) {
+      return true
+    }
+  }
+
+  return false
+}
+
+/** Instance ids visible via instance-scoped grants for a permission. */
+export function scopedInstanceIds(
+  grants: PermissionGrant[],
+  permission: Permission
+): string[] | "all" {
+  let hasGlobal = false
+  const ids = new Set<string>()
+
+  for (const grant of grants) {
+    if (grant.permission !== permission) {
+      continue
+    }
+
+    if (grant.scopeType === "global") {
+      hasGlobal = true
+      break
+    }
+
+    if (grant.scopeType === "instance" && grant.instanceId) {
+      ids.add(grant.instanceId)
+    }
+  }
+
+  if (hasGlobal) {
+    return "all"
+  }
+
+  return [...ids]
+}
