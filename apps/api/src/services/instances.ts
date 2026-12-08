@@ -366,6 +366,36 @@ export async function stopInstance(
   }
 }
 
+/** Stop then start; if already stopped, only start. Reuses stop/start for status coherence. */
+export async function restartInstance(
+  db: Db,
+  docker: DockerService,
+  env: Env,
+  id: string
+): Promise<InstanceDto> {
+  const [row] = await db.select().from(instances).where(eq(instances.id, id)).limit(1)
+  if (!row) {
+    throw notFound("Instance not found")
+  }
+
+  let status = row.status
+  try {
+    const synced = await syncFromDocker(db, docker, row)
+    status = synced.status
+  } catch (error) {
+    if (!(error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE")) {
+      throw error
+    }
+    // Proceed with DB status; stop/start will surface docker errors
+  }
+
+  if (status !== "stopped") {
+    await stopInstance(db, docker, id)
+  }
+
+  return startInstance(db, docker, env, id)
+}
+
 export async function deleteInstance(
   db: Db,
   docker: DockerService,

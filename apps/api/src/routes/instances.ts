@@ -15,6 +15,7 @@ import {
   deleteInstance,
   getInstance,
   listInstances,
+  restartInstance,
   startInstance,
   stopInstance,
   updateInstance
@@ -100,6 +101,20 @@ export function registerInstanceRoutes(
     const result = await stopInstance(deps.db, deps.docker, id)
     await writeAudit(deps.db, {
       action: "instance.stop",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: id
+    })
+    return result
+  })
+
+  app.post("/api/instances/:id/restart", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.INSTANCE_RESTART, id)
+    const result = await restartInstance(deps.db, deps.docker, deps.env, id)
+    await writeAudit(deps.db, {
+      action: "instance.restart",
       userId: session.user.id,
       userEmail: session.user.email,
       instanceId: id
