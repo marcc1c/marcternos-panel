@@ -5,10 +5,12 @@ import Link from "next/link"
 import { useParams } from "next/navigation"
 import { ArrowLeft, RefreshCw, Send } from "lucide-react"
 import { AppShell } from "@/components/app-shell"
+import { InstanceAddonsPanel } from "@/components/instance-addons-panel"
 import { InstanceFilesPanel } from "@/components/instance-files-panel"
 import { StatusBadge } from "@/components/status-badge"
+import { VersionSelect } from "@/components/version-select"
 import { Button } from "@/components/ui/button"
-import { Field, Input } from "@/components/ui/field"
+import { Field, Input, Select } from "@/components/ui/field"
 import { ApiError, apiFetch, getApiBaseUrl } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import {
@@ -24,17 +26,26 @@ import {
 } from "@/lib/permissions"
 import {
   INSTANCE_SOFTWARE_LABELS,
+  INSTANCE_SOFTWARE_OPTIONS,
   type BackupItem,
   type BackupsResponse,
   type ConsoleCommandResponse,
   type Instance,
+  type InstanceSoftware,
   type LogsResponse,
   type PlayersResponse,
   type PropertiesResponse
 } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type TabId = "console" | "players" | "properties" | "backups" | "files"
+type TabId =
+  | "console"
+  | "players"
+  | "properties"
+  | "config"
+  | "addons"
+  | "backups"
+  | "files"
 
 export default function InstanceDetailPage() {
   const params = useParams<{ id: string }>()
@@ -55,6 +66,15 @@ export default function InstanceDetailPage() {
   const [backupList, setBackupList] = useState<BackupItem[]>([])
   const [backupNote, setBackupNote] = useState("")
   const [busy, setBusy] = useState(false)
+  const [configForm, setConfigForm] = useState({
+    name: "",
+    software: "PAPER" as InstanceSoftware,
+    version: "LATEST",
+    memory: "2G",
+    mcPort: 25565,
+    jvmArgs: ""
+  })
+  const [configNote, setConfigNote] = useState<string | null>(null)
 
   const canRead = canReadConsole(me, instanceId)
   const canWrite = canWriteConsole(me, instanceId)
@@ -71,6 +91,8 @@ export default function InstanceDetailPage() {
       { id: "console", label: "Consola", visible: canRead || canWrite },
       { id: "players", label: "Jugadores", visible: canSeePlayers },
       { id: "properties", label: "Propiedades", visible: true },
+      { id: "config", label: "Ajustes", visible: true },
+      { id: "addons", label: "Addons", visible: canSeeFiles },
       { id: "files", label: "Archivos", visible: canSeeFiles },
       { id: "backups", label: "Backups", visible: canSeeBackups }
     ]
@@ -81,6 +103,19 @@ export default function InstanceDetailPage() {
     try {
       const data = await apiFetch<Instance>(`/api/instances/${instanceId}`)
       setInstance(data)
+      setConfigForm({
+        name: data.name,
+        software: data.software,
+        version: data.version,
+        memory: data.memory,
+        mcPort: data.mcPort,
+        jvmArgs: data.jvmArgs ?? ""
+      })
+      if (data.pendingRestart) {
+        setConfigNote(
+          "Hay cambios guardados: reinicia (parar + arrancar) para aplicarlos al contenedor."
+        )
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         return
@@ -231,6 +266,49 @@ export default function InstanceDetailPage() {
     }
   }
 
+  const handleSaveConfig = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!canEditProps) {
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setConfigNote(null)
+    try {
+      const updated = await apiFetch<Instance>(`/api/instances/${instanceId}`, {
+        method: "PATCH",
+        body: {
+          name: configForm.name.trim(),
+          software: configForm.software,
+          version: configForm.version.trim(),
+          memory: configForm.memory.trim(),
+          mcPort: Number(configForm.mcPort),
+          jvmArgs: configForm.jvmArgs.trim()
+        }
+      })
+      setInstance(updated)
+      setConfigForm({
+        name: updated.name,
+        software: updated.software,
+        version: updated.version,
+        memory: updated.memory,
+        mcPort: updated.mcPort,
+        jvmArgs: updated.jvmArgs ?? ""
+      })
+      setConfigNote(
+        updated.pendingRestart
+          ? "Guardado. El servidor sigue en marcha: para y arranca para aplicar memoria/puerto/versión."
+          : "Guardado. Se aplicará al próximo arranque."
+      )
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudieron guardar los ajustes"
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const handleSaveProperties = async (event: FormEvent) => {
     event.preventDefault()
     if (!canEditProps) {
@@ -274,7 +352,7 @@ export default function InstanceDetailPage() {
   return (
     <AppShell
       title={instance?.name ?? "Instancia"}
-      description="Consola, jugadores y propiedades del mundo."
+      description="Consola, jugadores, ajustes y archivos del mundo."
     >
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -533,6 +611,137 @@ export default function InstanceDetailPage() {
               </p>
             ) : null}
           </section>
+        ) : null}
+
+        {tab === "config" ? (
+          <section className="space-y-4" aria-label="Ajustes de instancia">
+            <p className="text-sm text-stone-600">
+              Memoria, puerto, software y JVM. Los cambios se aplican recreando el
+              contenedor en el próximo arranque.
+            </p>
+            {configNote ? (
+              <p
+                className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-200"
+                role="status"
+              >
+                {configNote}
+              </p>
+            ) : null}
+            <form
+              onSubmit={(event) => void handleSaveConfig(event)}
+              className="grid gap-4 rounded-2xl bg-white/85 p-5 ring-1 ring-stone-200 sm:grid-cols-2"
+            >
+              <Field label="Nombre" htmlFor="cfg-name" className="sm:col-span-2">
+                <Input
+                  id="cfg-name"
+                  value={configForm.name}
+                  disabled={!canEditProps}
+                  onChange={(event) =>
+                    setConfigForm((current) => ({
+                      ...current,
+                      name: event.target.value
+                    }))
+                  }
+                />
+              </Field>
+              <Field label="Software" htmlFor="cfg-software">
+                <Select
+                  id="cfg-software"
+                  value={configForm.software}
+                  disabled={!canEditProps}
+                  onChange={(event) =>
+                    setConfigForm((current) => ({
+                      ...current,
+                      software: event.target.value as InstanceSoftware,
+                      version: "LATEST"
+                    }))
+                  }
+                >
+                  {INSTANCE_SOFTWARE_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {INSTANCE_SOFTWARE_LABELS[option]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <VersionSelect
+                id="cfg-version"
+                software={configForm.software}
+                value={configForm.version}
+                disabled={!canEditProps}
+                onChange={(version) =>
+                  setConfigForm((current) => ({ ...current, version }))
+                }
+              />
+              <Field label="Memoria" htmlFor="cfg-memory" hint="Ej. 2G">
+                <Input
+                  id="cfg-memory"
+                  value={configForm.memory}
+                  disabled={!canEditProps}
+                  onChange={(event) =>
+                    setConfigForm((current) => ({
+                      ...current,
+                      memory: event.target.value
+                    }))
+                  }
+                />
+              </Field>
+              <Field label="Puerto" htmlFor="cfg-port">
+                <Input
+                  id="cfg-port"
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={configForm.mcPort}
+                  disabled={!canEditProps}
+                  onChange={(event) =>
+                    setConfigForm((current) => ({
+                      ...current,
+                      mcPort: Number(event.target.value)
+                    }))
+                  }
+                />
+              </Field>
+              <Field
+                label="JVM args"
+                htmlFor="cfg-jvm"
+                className="sm:col-span-2"
+                hint="Opcional · se pasa como JVM_OPTS a itzg"
+              >
+                <Input
+                  id="cfg-jvm"
+                  value={configForm.jvmArgs}
+                  disabled={!canEditProps}
+                  placeholder="-XX:+UseG1GC"
+                  onChange={(event) =>
+                    setConfigForm((current) => ({
+                      ...current,
+                      jvmArgs: event.target.value
+                    }))
+                  }
+                />
+              </Field>
+              {canEditProps ? (
+                <div className="sm:col-span-2">
+                  <Button type="submit" disabled={busy}>
+                    Guardar ajustes
+                  </Button>
+                </div>
+              ) : (
+                <p className="sm:col-span-2 text-sm text-stone-500">
+                  Sin permiso `instance.update`.
+                </p>
+              )}
+            </form>
+          </section>
+        ) : null}
+
+        {tab === "addons" && canSeeFiles ? (
+          <InstanceAddonsPanel
+            instanceId={instanceId}
+            canManage={canEditFiles}
+            onError={setError}
+          />
         ) : null}
 
         {tab === "files" && canSeeFiles ? (

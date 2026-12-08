@@ -7,9 +7,11 @@ import { seedOwnerIfNeeded } from "./auth/seed.js"
 import { createDb } from "./db/index.js"
 import { loadEnv } from "./env.js"
 import { ApiError, errorBody } from "./lib/errors.js"
+import { registerAddonRoutes } from "./routes/addons.js"
 import { registerAuditRoutes } from "./routes/audit.js"
 import { registerAuthRoutes } from "./routes/auth.js"
 import { registerBackupRoutes } from "./routes/backups.js"
+import { registerCatalogRoutes } from "./routes/catalog.js"
 import { registerFileRoutes } from "./routes/files.js"
 import { registerInstanceRoutes } from "./routes/instances.js"
 import { registerMeRoutes } from "./routes/me.js"
@@ -75,6 +77,8 @@ async function main() {
   registerBackupRoutes(app, { auth, db, env, docker })
   registerAuditRoutes(app, { auth, db })
   await registerFileRoutes(app, { auth, db, env })
+  registerAddonRoutes(app, { auth, db, env })
+  registerCatalogRoutes(app, { auth, db })
   registerSettingsRoutes(app, { auth, db, env })
 
   await seedOwnerIfNeeded(db, env, app.log)

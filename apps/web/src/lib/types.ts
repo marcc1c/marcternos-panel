@@ -54,11 +54,13 @@ export interface Instance {
   version: string
   mcPort: number
   memory: string
+  jvmArgs: string
   status: InstanceStatus
   containerId: string | null
   createdAt: string
   updatedAt: string
   dockerError?: string
+  pendingRestart?: boolean
 }
 
 export interface InstancesResponse {
@@ -71,7 +73,17 @@ export interface CreateInstanceBody {
   version: string
   memory: string
   mcPort: number
+  jvmArgs?: string
   start?: boolean
+}
+
+export interface UpdateInstanceBody {
+  name?: string
+  software?: InstanceSoftware
+  version?: string
+  memory?: string
+  mcPort?: number
+  jvmArgs?: string
 }
 
 export interface PanelUser {

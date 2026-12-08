@@ -119,10 +119,19 @@ export const instances = pgTable("instances", {
   version: text("version").notNull().default("LATEST"),
   mcPort: integer("mcPort").notNull(),
   memory: text("memory").notNull().default("2G"),
+  jvmArgs: text("jvmArgs").notNull().default(""),
   status: instanceStatusEnum("status").notNull().default("stopped"),
   containerId: text("containerId"),
   createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow()
+})
+
+/** Cached MC version lists from public APIs (TTL enforced in service). */
+export const versionCatalogCache = pgTable("version_catalog_cache", {
+  software: text("software").primaryKey(),
+  versionsJson: text("versionsJson").notNull(),
+  source: text("source").notNull().default("remote"),
+  fetchedAt: timestamp("fetchedAt", { withTimezone: true }).notNull().defaultNow()
 })
 
 export const backups = pgTable("backups", {

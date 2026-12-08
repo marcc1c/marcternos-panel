@@ -16,7 +16,8 @@ import {
   getInstance,
   listInstances,
   startInstance,
-  stopInstance
+  stopInstance,
+  updateInstance
 } from "../services/instances.js"
 
 export function registerInstanceRoutes(
@@ -54,6 +55,28 @@ export function registerInstanceRoutes(
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.INSTANCE_VIEW, id)
     return getInstance(deps.db, deps.docker, id)
+  })
+
+  app.patch("/api/instances/:id", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.INSTANCE_UPDATE, id)
+    const body =
+      request.body && typeof request.body === "object"
+        ? (request.body as Record<string, unknown>)
+        : {}
+    const updated = await updateInstance(deps.db, deps.docker, id, body)
+    await writeAudit(deps.db, {
+      action: "instance.update",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: id,
+      meta: {
+        keys: Object.keys(body),
+        pendingRestart: Boolean(updated.pendingRestart)
+      }
+    })
+    return updated
   })
 
   app.post("/api/instances/:id/start", async (request) => {

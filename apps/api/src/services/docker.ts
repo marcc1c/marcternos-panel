@@ -187,46 +187,59 @@ export function createDockerService(env: Env): DockerService {
     const nanoCpus = Math.floor(env.DEFAULT_CPU_LIMIT * 1e9)
     const image = options?.image?.trim() || env.MC_IMAGE
 
-    let container = await findContainer(docker, instance)
-
-    if (!container) {
-      container = await docker.createContainer({
-        name,
-        Image: image,
-        Env: [
-          "EULA=TRUE",
-          `TYPE=${instance.software}`,
-          `VERSION=${instance.version}`,
-          `MEMORY=${instance.memory}`,
-          "ENABLE_RCON=true",
-          `RCON_PASSWORD=${env.AUTH_SECRET.slice(0, 24)}`
-        ],
-        HostConfig: {
-          Binds: [`${hostDataPath}:/data`],
-          PortBindings: {
-            "25565/tcp": [
-              {
-                HostPort: String(instance.mcPort)
-              }
-            ]
-          },
-          Memory: memoryBytes,
-          NanoCpus: nanoCpus,
-          RestartPolicy: {
-            Name: "unless-stopped"
-          }
-        },
-        Labels: {
-          "marcternos.instanceId": instance.id,
-          "marcternos.managed": "true"
+    // Always recreate so memory/port/software/version/jvmArgs from DB apply.
+    const existing = await findContainer(docker, instance)
+    if (existing) {
+      try {
+        const info = await existing.inspect()
+        if (info.State.Running) {
+          await existing.stop({ t: 10 })
         }
-      })
+      } catch {
+        // continue remove
+      }
+      await existing.remove({ force: true })
     }
 
-    const infoBefore = await container.inspect()
-    if (!infoBefore.State.Running) {
-      await container.start()
+    const envVars = [
+      "EULA=TRUE",
+      `TYPE=${instance.software}`,
+      `VERSION=${instance.version}`,
+      `MEMORY=${instance.memory}`,
+      "ENABLE_RCON=true",
+      `RCON_PASSWORD=${env.AUTH_SECRET.slice(0, 24)}`
+    ]
+    const jvmArgs = (instance.jvmArgs ?? "").trim()
+    if (jvmArgs) {
+      envVars.push(`JVM_OPTS=${jvmArgs}`)
     }
+
+    const container = await docker.createContainer({
+      name,
+      Image: image,
+      Env: envVars,
+      HostConfig: {
+        Binds: [`${hostDataPath}:/data`],
+        PortBindings: {
+          "25565/tcp": [
+            {
+              HostPort: String(instance.mcPort)
+            }
+          ]
+        },
+        Memory: memoryBytes,
+        NanoCpus: nanoCpus,
+        RestartPolicy: {
+          Name: "unless-stopped"
+        }
+      },
+      Labels: {
+        "marcternos.instanceId": instance.id,
+        "marcternos.managed": "true"
+      }
+    })
+
+    await container.start()
 
     const info = await container.inspect()
     return {

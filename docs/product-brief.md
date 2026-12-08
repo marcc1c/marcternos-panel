@@ -2,7 +2,7 @@
 
 **Producto:** marcternos  
 **Workspace:** `C:\Users\mmyzx\Documents\GitHub\Marcternos2`  
-**Versión inicial:** `0.1.0`  
+**Versión:** `0.2.0`  
 **Estado:** requisitos congelados (2026-12-08)
 
 ## Visión

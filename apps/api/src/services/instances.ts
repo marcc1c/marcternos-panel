@@ -26,14 +26,19 @@ export interface InstanceDto {
   version: string
   mcPort: number
   memory: string
+  jvmArgs: string
   status: InstanceRow["status"]
   containerId: string | null
   createdAt: string
   updatedAt: string
   dockerError?: string
+  pendingRestart?: boolean
 }
 
-function toDto(row: InstanceRow, extra?: { dockerError?: string }): InstanceDto {
+function toDto(
+  row: InstanceRow,
+  extra?: { dockerError?: string; pendingRestart?: boolean }
+): InstanceDto {
   return {
     id: row.id,
     name: row.name,
@@ -41,11 +46,13 @@ function toDto(row: InstanceRow, extra?: { dockerError?: string }): InstanceDto 
     version: row.version,
     mcPort: row.mcPort,
     memory: row.memory,
+    jvmArgs: row.jvmArgs ?? "",
     status: row.status,
     containerId: row.containerId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-    ...(extra?.dockerError ? { dockerError: extra.dockerError } : {})
+    ...(extra?.dockerError ? { dockerError: extra.dockerError } : {}),
+    ...(extra?.pendingRestart ? { pendingRestart: true } : {})
   }
 }
 
@@ -129,6 +136,8 @@ export async function createInstance(
     typeof body.memory === "string" && body.memory.trim()
       ? body.memory.trim()
       : settings.defaultMemory
+  const jvmArgs =
+    typeof body.jvmArgs === "string" ? body.jvmArgs.trim() : ""
   const mcPort =
     typeof body.mcPort === "number"
       ? body.mcPort
@@ -160,6 +169,7 @@ export async function createInstance(
       software: software as InstanceRow["software"],
       version,
       memory,
+      jvmArgs,
       mcPort,
       status: "stopped",
       containerId: null,
@@ -193,6 +203,90 @@ export async function getInstance(
     }
     throw error
   }
+}
+
+/** Update instance runtime config; applied on next start (container recreate). */
+export async function updateInstance(
+  db: Db,
+  docker: DockerService,
+  id: string,
+  body: Record<string, unknown>
+): Promise<InstanceDto> {
+  const [row] = await db.select().from(instances).where(eq(instances.id, id)).limit(1)
+  if (!row) {
+    throw notFound("Instance not found")
+  }
+
+  const patch: Partial<InstanceRow> = { updatedAt: new Date() }
+
+  if (typeof body.name === "string") {
+    const name = body.name.trim()
+    if (!name) {
+      throw validation("Name is required")
+    }
+    patch.name = name
+  }
+
+  if (typeof body.software === "string") {
+    const software = body.software.toUpperCase()
+    if (!SOFTWARE.has(software)) {
+      throw validation(`Unsupported software: ${software}`)
+    }
+    patch.software = software as InstanceRow["software"]
+  }
+
+  if (typeof body.version === "string" && body.version.trim()) {
+    patch.version = body.version.trim()
+  }
+
+  if (typeof body.memory === "string" && body.memory.trim()) {
+    patch.memory = body.memory.trim()
+  }
+
+  if (typeof body.jvmArgs === "string") {
+    patch.jvmArgs = body.jvmArgs.trim()
+  }
+
+  if (body.mcPort !== undefined) {
+    const mcPort =
+      typeof body.mcPort === "number" ? body.mcPort : Number(body.mcPort)
+    if (!Number.isInteger(mcPort) || mcPort < 1 || mcPort > 65535) {
+      throw validation("mcPort must be an integer between 1 and 65535")
+    }
+    patch.mcPort = mcPort
+  }
+
+  const [updated] = await db
+    .update(instances)
+    .set(patch)
+    .where(eq(instances.id, id))
+    .returning()
+
+  const live = await syncFromDocker(db, docker, updated!)
+  const pendingRestart = live.status === "running" || live.status === "starting"
+
+  // Drop stopped container so next start picks up new env/ports/memory.
+  if (!pendingRestart) {
+    try {
+      await docker.removeContainer(updated!)
+      await db
+        .update(instances)
+        .set({ containerId: null, updatedAt: new Date() })
+        .where(eq(instances.id, id))
+      const refreshed = await getInstance(db, docker, id)
+      return { ...refreshed, pendingRestart: false }
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE")) {
+        // keep config saved even if docker cleanup fails
+        return toDto(updated!, {
+          dockerError: error instanceof Error ? error.message : "Docker cleanup failed",
+          pendingRestart: false
+        })
+      }
+    }
+  }
+
+  return { ...live, pendingRestart }
 }
 
 export async function startInstance(

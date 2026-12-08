@@ -99,14 +99,17 @@ Vanilla, Paper, Purpur, Fabric, Forge, Quilt, Spigot (`TYPE` itzg).
 - `server.properties` editor básico
 - Backups: create / download / restore / delete
 - Archivos: explorador con list/edit/upload/download/delete (anti path-traversal)
+- Addons lite: `plugins/` o `mods/` según software
+- Catálogo de versiones MC cacheado (TTL 6h) en create/edit
+- Ajustes por instancia: memoria / JVM / puerto / software+versión (`PATCH`, aplica al recrear contenedor)
 
 ## Audit y ajustes
 
 - `/audit` (`settings.view`): start/stop/delete/backups y logins fallidos
 - `/settings` (`settings.view/manage`): defaults memoria/puerto/imagen; `BASE_URL` solo lectura (`.env`)
 
-Tras pull (slices 4–5): `pnpm --filter @marcternos/api db:push`  
-(tablas `backups`, `audit_logs`, `panel_settings`).
+Tras pull (slices 4–6): `pnpm --filter @marcternos/api db:push`  
+(tablas `backups`, `audit_logs`, `panel_settings`, `version_catalog_cache`; columna `instances.jvmArgs`).
 
 ## Documentación
 
@@ -117,8 +120,9 @@ Tras pull (slices 4–5): `pnpm --filter @marcternos/api db:push`
 - [API delta slice 3](docs/api-contract-v1-slice3.md)
 - [API delta slice 4](docs/api-contract-v1-slice4.md)
 - [API delta slice 5](docs/api-contract-v1-slice5.md)
+- [API delta slice 6](docs/api-contract-v1-slice6.md)
 - [Open questions](docs/open-questions.md)
 
 ## Versión
 
-**0.1.0** — footer UI + `GET /version`
+**0.2.0** — MVP core (auth, instancias, ops, backups, files, settings, catalog, config, addons)

@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Play, Plus, Square, Trash2 } from "lucide-react"
 import { AppShell } from "@/components/app-shell"
 import { StatusBadge } from "@/components/status-badge"
+import { VersionSelect } from "@/components/version-select"
 import { Button } from "@/components/ui/button"
 import { Field, Input, Select } from "@/components/ui/field"
 import { ApiError, apiFetch } from "@/lib/api"
@@ -252,7 +253,8 @@ export default function ServersPage() {
                 onChange={(event) =>
                   setForm((current) => ({
                     ...current,
-                    software: event.target.value as InstanceSoftware
+                    software: event.target.value as InstanceSoftware,
+                    version: "LATEST"
                   }))
                 }
               >
@@ -264,19 +266,13 @@ export default function ServersPage() {
               </Select>
             </Field>
 
-            <Field label="Versión" htmlFor="instance-version" hint="LATEST o 1.21.4">
-              <Input
-                id="instance-version"
-                required
-                value={form.version}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    version: event.target.value
-                  }))
-                }
-              />
-            </Field>
+            <VersionSelect
+              software={form.software}
+              value={form.version}
+              onChange={(version) =>
+                setForm((current) => ({ ...current, version }))
+              }
+            />
 
             <Field label="Memoria" htmlFor="instance-memory" hint="Ej. 2G">
               <Input

@@ -17,6 +17,9 @@ Dudas aparcadas para no bloquear el desarrollo. Resolver cuando el owner pregunt
 13. **UUIDs reales en ops/whitelist offline** — al editar JSON sin RCON se usa UUID placeholder; online RCON es el camino preferido.
 14. **Backups en caliente** — zip con servidor running es best-effort; ideal parar antes.
 15. **Gamerules UI** — sigue aparcada (consola); no incluida en slice 4.
-16. **db:push obligatorio** — slices 4–5 añaden `backups`, `audit_logs`, `panel_settings`; correr `pnpm --filter @marcternos/api db:push` tras pull.
+16. **db:push obligatorio** — slices 4–6 añaden `backups`, `audit_logs`, `panel_settings`, `version_catalog_cache` y `instances.jvmArgs`; correr `pnpm --filter @marcternos/api db:push` tras pull.
 17. **Edición binaria / archivos >1MB** — el editor de texto corta a 1MB; usar download/upload para binarios grandes.
 18. **Cambiar BASE_URL desde UI** — intencionadamente bloqueado; requiere `.env` + reinicio (cookies/auth).
+19. **Catálogo Forge/Quilt builds** — hoy se listan versiones de juego Mojang; el loader concreto lo resuelve itzg con `VERSION`/`TYPE`. Builds exactos de Forge/Quilt quedan fuera del selector.
+20. **Start siempre recrea contenedor** — correcto para aplicar config; arranques algo más lentos. ¿Optimizar a recreate-only-on-config-change?
+21. **Addons sin hot-reload** — subir jar no reinicia el mundo; el usuario para/arranca si el software lo requiere.
