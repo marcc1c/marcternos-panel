@@ -174,8 +174,8 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-surface/40 px-4 py-4 backdrop-blur sm:px-6 lg:px-10">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b border-border/50 bg-background/75 px-4 py-4 backdrop-blur-md sm:px-6 lg:px-10">
           <div className="min-w-0">
             <h1 className="truncate font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {instance?.name ?? t("instance.fallbackTitle")}
@@ -244,6 +244,13 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
             children
           )}
         </main>
+
+        <footer className="sticky bottom-0 z-20 border-t border-border/30 bg-background/35 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-10">
+          <div className="mx-auto flex w-full max-w-[1400px] items-center justify-center gap-2 opacity-80">
+            <BrandLogo href={false} size="sm" className="opacity-70" />
+            <p className="text-xs text-muted">marcternos</p>
+          </div>
+        </footer>
       </div>
     </div>
   )

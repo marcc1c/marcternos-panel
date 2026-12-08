@@ -52,7 +52,7 @@ export function AppShell({ children, title, description }: AppShellProps) {
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="border-b border-border bg-surface/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-border/50 bg-background/75 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
@@ -70,7 +70,7 @@ export function AppShell({ children, title, description }: AppShellProps) {
                   <button
                     type="button"
                     onClick={() => void signOut()}
-                    className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface/80 px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     aria-label={t("shell.signOutAria")}
                     tabIndex={0}
                   >
@@ -98,7 +98,7 @@ export function AppShell({ children, title, description }: AppShellProps) {
                     "inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                     isActive
                       ? "bg-accent text-white"
-                      : "bg-surface text-muted ring-1 ring-border hover:bg-surface-muted hover:text-foreground"
+                      : "bg-surface/80 text-muted ring-1 ring-border hover:bg-surface-muted hover:text-foreground"
                   )}
                   aria-current={isActive ? "page" : undefined}
                 >
@@ -130,10 +130,10 @@ export function AppShell({ children, title, description }: AppShellProps) {
         )}
       </main>
 
-      <footer className="mt-auto border-t border-border bg-surface-muted/60 px-4 py-4 sm:px-6">
-        <div className="mx-auto flex w-full max-w-5xl flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
-          <BrandLogo href={false} size="sm" className="opacity-90" />
-          <p className="text-sm text-muted">v{PANEL_VERSION}</p>
+      <footer className="sticky bottom-0 z-20 mt-auto border-t border-border/30 bg-background/35 px-4 py-3 backdrop-blur-md sm:px-6">
+        <div className="mx-auto flex w-full max-w-5xl flex-col items-center justify-center gap-2 opacity-80 sm:flex-row sm:gap-3">
+          <BrandLogo href={false} size="sm" className="opacity-70" />
+          <p className="text-xs text-muted">v{PANEL_VERSION}</p>
         </div>
       </footer>
     </div>
