@@ -1,6 +1,5 @@
 import { createWriteStream } from "node:fs"
 import {
-  mkdir,
   readdir,
   rename,
   rm,
@@ -22,6 +21,10 @@ import type { Db } from "../db/index.js"
 import { backups, instances, type BackupRow, type InstanceRow } from "../db/schema.js"
 import type { Env } from "../env.js"
 import { createId } from "../lib/ids.js"
+import {
+  ensureInstanceDataDir,
+  ensureMcWritable
+} from "../lib/instance-data-dir.js"
 import { notFound, validation } from "../lib/errors.js"
 import type { DockerService } from "./docker.js"
 import { getSettings } from "./settings.js"
@@ -285,8 +288,8 @@ export async function createBackup(
   const id = createId("bk")
   const fileName = `${id}.zip`
   const dir = backupsDir(env, instanceId)
-  await mkdir(dir, { recursive: true })
-  await mkdir(instanceDir(env, instanceId), { recursive: true })
+  await ensureInstanceDataDir(instanceDir(env, instanceId))
+  await ensureInstanceDataDir(dir)
 
   const targetPath = backupFilePath(env, instanceId, fileName)
   const output = createWriteStream(targetPath)
@@ -459,11 +462,12 @@ export async function restoreBackup(
     }
 
     await rm(dataRoot, { recursive: true, force: true })
-    await mkdir(dataRoot, { recursive: true })
+    await ensureInstanceDataDir(dataRoot)
 
     await extractZip(zipPath, { dir: dataRoot })
+    await ensureMcWritable(dataRoot)
 
-    await mkdir(backupsRoot, { recursive: true })
+    await ensureInstanceDataDir(backupsRoot)
     const preserved = await readdir(tempBackups)
     for (const entry of preserved) {
       await rename(

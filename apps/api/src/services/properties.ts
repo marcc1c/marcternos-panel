@@ -1,9 +1,13 @@
-import { readFile, writeFile, mkdir } from "node:fs/promises"
+import { readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { eq } from "drizzle-orm"
 import type { Db } from "../db/index.js"
 import { instances } from "../db/schema.js"
 import type { Env } from "../env.js"
+import {
+  ensureInstanceDataDir,
+  ensureMcWritable
+} from "../lib/instance-data-dir.js"
 import { notFound, validation } from "../lib/errors.js"
 
 async function requireInstance(db: Db, id: string) {
@@ -93,8 +97,9 @@ export async function updateProperties(
     current[key] = String(value)
   }
 
-  await mkdir(path.dirname(filePath), { recursive: true })
+  await ensureInstanceDataDir(path.dirname(filePath))
   await writeFile(filePath, serializeProperties(current), "utf8")
+  await ensureMcWritable(filePath)
 
   return { properties: current }
 }

@@ -1,5 +1,7 @@
 # NAS deploy root: /volume1/docker/marcternos
 # Host data: /volume1/docker/marcternos/data → container DATA_ROOT=/data
+# MC containers bind HOST_DATA_ROOT/<id>:/data as uid 1000 — keep dirs mode ≥0755
+# (never 000). Repair: docs/nas-ops.md / scripts/nas-fix-instance-perms.sh
 
 services:
   postgres:

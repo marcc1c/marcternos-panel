@@ -4,6 +4,11 @@ import path from "node:path"
 import Docker from "dockerode"
 import type { Env } from "../env.js"
 import { ApiError, conflict, dockerUnavailable, internal } from "../lib/errors.js"
+import {
+  ensureInstanceDataDir,
+  MC_PROCESS_GID,
+  MC_PROCESS_UID
+} from "../lib/instance-data-dir.js"
 import type { InstanceRow } from "../db/schema.js"
 
 function dockerErrorMessage(error: unknown): string {
@@ -15,6 +20,17 @@ function dockerErrorMessage(error: unknown): string {
 
 function isMissingImageError(message: string): boolean {
   return /no such image|not found.*image|image .* not found/i.test(message)
+}
+
+function isPortConflictError(message: string): boolean {
+  return /port is already allocated|address already in use|bind:.*in use/i.test(
+    message
+  )
+}
+
+/** Same secret slice used for ENABLE_RCON / rcon-cli — keep create + exec aligned. */
+function rconPassword(env: Env): string {
+  return env.AUTH_SECRET.slice(0, 24)
 }
 
 async function ensureImage(docker: Docker, image: string): Promise<void> {
@@ -301,7 +317,11 @@ export function createDockerService(env: Env): DockerService {
   ) => {
     const docker = await ensureAvailable()
     const name = containerName(instance.id)
+    // Bind uses host path; API FS uses DATA_ROOT (same tree via compose mount).
     const hostDataPath = `${env.HOST_DATA_ROOT.replace(/\/$/, "")}/${instance.id}`
+    const containerDataPath = path.join(env.DATA_ROOT, instance.id)
+    await ensureInstanceDataDir(containerDataPath)
+
     const memoryBytes = parseMemoryBytes(instance.memory)
     const nanoCpus = Math.floor(env.DEFAULT_CPU_LIMIT * 1e9)
     const image = options?.image?.trim() || env.MC_IMAGE
@@ -326,7 +346,10 @@ export function createDockerService(env: Env): DockerService {
       `VERSION=${instance.version}`,
       `MEMORY=${instance.memory}`,
       "ENABLE_RCON=true",
-      `RCON_PASSWORD=${env.AUTH_SECRET.slice(0, 24)}`
+      `RCON_PASSWORD=${rconPassword(env)}`,
+      // Match itzg default user so /data writes succeed on NAS bind mounts.
+      `UID=${MC_PROCESS_UID}`,
+      `GID=${MC_PROCESS_GID}`
     ]
     const jvmArgs = (instance.jvmArgs ?? "").trim()
     if (jvmArgs) {
@@ -401,13 +424,24 @@ export function createDockerService(env: Env): DockerService {
           `Docker image missing: «${image}». On the NAS run: sudo docker pull ${image}`
         )
       }
+      if (isPortConflictError(message)) {
+        throw conflict(
+          `Host port ${instance.mcPort} is already in use. Change the instance Minecraft port or free the port on the NAS, then start again.`
+        )
+      }
       throw internal(`Could not create Minecraft container: ${message}`)
     }
 
     try {
       await container.start()
     } catch (error) {
-      throw internal(`Could not start Minecraft container: ${dockerErrorMessage(error)}`)
+      const message = dockerErrorMessage(error)
+      if (isPortConflictError(message)) {
+        throw conflict(
+          `Host port ${instance.mcPort} is already in use. Change the instance Minecraft port or free the port on the NAS, then start again.`
+        )
+      }
+      throw internal(`Could not start Minecraft container: ${message}`)
     }
 
     const info = await container.inspect()

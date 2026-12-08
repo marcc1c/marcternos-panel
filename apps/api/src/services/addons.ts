@@ -1,9 +1,12 @@
-import { mkdir } from "node:fs/promises"
 import path from "node:path"
 import { eq } from "drizzle-orm"
 import type { Db } from "../db/index.js"
 import { instances, type InstanceRow } from "../db/schema.js"
 import type { Env } from "../env.js"
+import {
+  ensureInstanceDataDir,
+  ensureMcWritable
+} from "../lib/instance-data-dir.js"
 import { notFound, validation } from "../lib/errors.js"
 import { deletePath, listFiles, saveUpload } from "./files.js"
 
@@ -58,7 +61,9 @@ export async function listAddons(db: Db, env: Env, instanceId: string) {
   }
 
   const root = path.join(env.DATA_ROOT, instanceId, folder)
-  await mkdir(root, { recursive: true })
+  await ensureInstanceDataDir(path.join(env.DATA_ROOT, instanceId))
+  await ensureInstanceDataDir(root)
+  await ensureMcWritable(root)
   const listed = await listFiles(db, env, instanceId, folder)
   return {
     kind: folder,

@@ -5,6 +5,7 @@ import nbt from "prismarine-nbt"
 import type { Db } from "../db/index.js"
 import { instances, type InstanceRow } from "../db/schema.js"
 import type { Env } from "../env.js"
+import { ensureMcWritable } from "../lib/instance-data-dir.js"
 import { ApiError, notFound, validation } from "../lib/errors.js"
 import type { DockerService } from "./docker.js"
 
@@ -39,6 +40,14 @@ async function requireInstance(db: Db, id: string) {
 
 function dataFile(env: Env, id: string, name: string) {
   return path.join(env.DATA_ROOT, id, name)
+}
+
+/** Write under DATA_ROOT/<id> with mode/owner usable by itzg (uid 1000). */
+async function writeInstanceJson(filePath: string, payload: unknown): Promise<void> {
+  await mkdir(path.dirname(filePath), { recursive: true })
+  await writeFile(filePath, `${JSON.stringify(payload, null, 2)}\n`, "utf8")
+  await ensureMcWritable(path.dirname(filePath))
+  await ensureMcWritable(filePath)
 }
 
 function nameKey(name: string): string {
@@ -78,13 +87,12 @@ async function writeNameList(
   extra: (name: string) => Record<string, unknown> = () => ({})
 ): Promise<void> {
   const filePath = dataFile(env, id, fileName)
-  await mkdir(path.dirname(filePath), { recursive: true })
   const payload = names.map((name) => ({
     uuid: "00000000-0000-0000-0000-000000000000",
     name,
     ...extra(name)
   }))
-  await writeFile(filePath, `${JSON.stringify(payload, null, 2)}\n`, "utf8")
+  await writeInstanceJson(filePath, payload)
 }
 
 function parseOnlineFromList(output: string): string[] {
@@ -175,8 +183,7 @@ async function writeBanIpCache(
   cache: Record<string, string>
 ): Promise<void> {
   const filePath = dataFile(env, id, BAN_IP_CACHE_FILENAME)
-  await mkdir(path.dirname(filePath), { recursive: true })
-  await writeFile(filePath, `${JSON.stringify(cache, null, 2)}\n`, "utf8")
+  await writeInstanceJson(filePath, cache)
 }
 
 async function setBanIpCacheEntry(
@@ -629,8 +636,7 @@ export async function banPlayer(
         expires: "forever",
         reason
       })
-      await mkdir(path.dirname(filePath), { recursive: true })
-      await writeFile(filePath, `${JSON.stringify(existing, null, 2)}\n`, "utf8")
+      await writeInstanceJson(filePath, existing)
     }
   )
   return { ok: true, ...result }
@@ -652,8 +658,7 @@ export async function pardonPlayer(
       const value = entry.name
       return !(typeof value === "string" && nameKey(value) === nameKey(name))
     })
-    await mkdir(path.dirname(filePath), { recursive: true })
-    await writeFile(filePath, `${JSON.stringify(filtered, null, 2)}\n`, "utf8")
+    await writeInstanceJson(filePath, filtered)
   })
   return { ok: true, ...result }
 }
@@ -758,16 +763,14 @@ async function mutateBannedIpsAdd(
     expires: "forever",
     reason
   })
-  await mkdir(path.dirname(filePath), { recursive: true })
-  await writeFile(filePath, `${JSON.stringify(existing, null, 2)}\n`, "utf8")
+  await writeInstanceJson(filePath, existing)
 }
 
 async function mutateBannedIpsRemove(env: Env, id: string, ip: string): Promise<void> {
   const filePath = dataFile(env, id, "banned-ips.json")
   const existing = await readJsonArray(env, id, "banned-ips.json")
   const filtered = existing.filter((entry) => entry.ip !== ip)
-  await mkdir(path.dirname(filePath), { recursive: true })
-  await writeFile(filePath, `${JSON.stringify(filtered, null, 2)}\n`, "utf8")
+  await writeInstanceJson(filePath, filtered)
 }
 
 /**

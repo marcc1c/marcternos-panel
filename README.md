@@ -190,6 +190,7 @@ Tras pull (slices 4–6; 7 sin schema nuevo): `pnpm --filter @marcternos/api db:
 
 - [Product brief](docs/product-brief.md)
 - [CHANGELOG](CHANGELOG.md)
+- [NAS ops (perms / deploy / MC restart)](docs/nas-ops.md)
 - [Matriz RBAC](docs/rbac-matrix.md)
 - [API contract v1](docs/api-contract-v1.md)
 - [API delta slice 2](docs/api-contract-v1-slice2.md)
@@ -199,6 +200,18 @@ Tras pull (slices 4–6; 7 sin schema nuevo): `pnpm --filter @marcternos/api db:
 - [API delta slice 6](docs/api-contract-v1-slice6.md)
 - [API delta slice 7](docs/api-contract-v1-slice7.md)
 - [Open questions](docs/open-questions.md)
+
+### Reparar permisos de datos MC en el NAS
+
+Si `itzg/minecraft-server` falla con `Unable to write eula to /data` o el dir aparece como `d---------`:
+
+```bash
+sudo chown -R 1000:1000 /volume1/docker/marcternos/data/<id>
+sudo chmod -R u+rwX /volume1/docker/marcternos/data/<id>
+# o: sudo bash scripts/nas-fix-instance-perms.sh
+```
+
+Detalle: [docs/nas-ops.md](docs/nas-ops.md).
 
 ## Versión
 

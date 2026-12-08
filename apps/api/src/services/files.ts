@@ -16,6 +16,10 @@ import { eq } from "drizzle-orm"
 import type { Db } from "../db/index.js"
 import { instances } from "../db/schema.js"
 import type { Env } from "../env.js"
+import {
+  ensureInstanceDataDir,
+  ensureMcWritable
+} from "../lib/instance-data-dir.js"
 import { notFound, validation } from "../lib/errors.js"
 import { resolveUnderRoot, toRelativePosix } from "../lib/safe-path.js"
 
@@ -46,7 +50,7 @@ export async function listFiles(
 ) {
   await requireInstance(db, instanceId)
   const root = rootFor(env, instanceId)
-  await mkdir(root, { recursive: true })
+  await ensureInstanceDataDir(root)
   const target = resolveUnderRoot(root, relativePath)
   const info = await stat(target).catch(() => null)
   if (!info) {
@@ -121,9 +125,12 @@ export async function writeTextFile(
     throw validation("Content exceeds 1MB limit")
   }
   const root = rootFor(env, instanceId)
+  await ensureInstanceDataDir(root)
   const target = resolveUnderRoot(root, relativePath)
   await mkdir(path.dirname(target), { recursive: true })
+  await ensureMcWritable(path.dirname(target))
   await writeFile(target, content, "utf8")
+  await ensureMcWritable(target)
   return { path: toRelativePosix(root, target), ok: true as const }
 }
 
@@ -135,8 +142,10 @@ export async function createDirectory(
 ) {
   await requireInstance(db, instanceId)
   const root = rootFor(env, instanceId)
+  await ensureInstanceDataDir(root)
   const target = resolveUnderRoot(root, relativePath)
   await mkdir(target, { recursive: true })
+  await ensureMcWritable(target)
   return { path: toRelativePosix(root, target), ok: true as const }
 }
 
@@ -190,13 +199,16 @@ export async function saveUpload(
     throw validation("Invalid file name")
   }
   const root = rootFor(env, instanceId)
+  await ensureInstanceDataDir(root)
   const dir = resolveUnderRoot(root, directoryRelative || "")
   await mkdir(dir, { recursive: true })
+  await ensureMcWritable(dir)
   const target = resolveUnderRoot(root, path.posix.join(
     toRelativePosix(root, dir),
     safeName
   ))
   await pipeline(fileStream, createWriteStream(target))
+  await ensureMcWritable(target)
   const info = await stat(target)
   return {
     path: toRelativePosix(root, target),

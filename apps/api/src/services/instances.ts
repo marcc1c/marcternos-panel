@@ -1,11 +1,12 @@
-import { mkdir, readdir, rm, stat } from "node:fs/promises"
+import { readdir, rm, stat } from "node:fs/promises"
 import path from "node:path"
 import { eq, inArray } from "drizzle-orm"
 import type { Env } from "../env.js"
 import type { Db } from "../db/index.js"
 import { instances, type InstanceRow } from "../db/schema.js"
 import { createId } from "../lib/ids.js"
-import { ApiError, notFound, validation } from "../lib/errors.js"
+import { ApiError, conflict, notFound, validation } from "../lib/errors.js"
+import { ensureInstanceDataDir } from "../lib/instance-data-dir.js"
 import type { DockerService } from "./docker.js"
 import { getProperties } from "./properties.js"
 import { getSettings } from "./settings.js"
@@ -121,6 +122,27 @@ export async function listInstances(
   return result
 }
 
+/** Reject host ports already claimed by another instance (clearer than Docker bind errors). */
+async function assertMcPortAvailable(
+  db: Db,
+  mcPort: number,
+  excludeId?: string
+): Promise<void> {
+  const rows = await db
+    .select({ id: instances.id, name: instances.name, mcPort: instances.mcPort })
+    .from(instances)
+    .where(eq(instances.mcPort, mcPort))
+
+  const other = rows.find((row) => row.id !== excludeId)
+  if (!other) {
+    return
+  }
+
+  throw conflict(
+    `Minecraft port ${mcPort} is already used by «${other.name}» (${other.id}). Choose another host port.`
+  )
+}
+
 /** Create DB row + data directory; optionally start. */
 export async function createInstance(
   db: Db,
@@ -157,10 +179,12 @@ export async function createInstance(
     throw validation("mcPort must be an integer between 1 and 65535")
   }
 
+  await assertMcPortAvailable(db, mcPort)
+
   const id = createId("inst")
   const now = new Date()
   const dataDir = path.join(env.DATA_ROOT, id)
-  await mkdir(dataDir, { recursive: true })
+  await ensureInstanceDataDir(dataDir)
 
   const [row] = await db
     .insert(instances)
@@ -371,6 +395,7 @@ export async function updateInstance(
     if (!Number.isInteger(mcPort) || mcPort < 1 || mcPort > 65535) {
       throw validation("mcPort must be an integer between 1 and 65535")
     }
+    await assertMcPortAvailable(db, mcPort, id)
     patch.mcPort = mcPort
   }
 
@@ -419,6 +444,9 @@ export async function startInstance(
   }
 
   const settings = await getSettings(db, env)
+
+  // Fix mode 000 / root-only dirs before itzg tries to write eula.txt.
+  await ensureInstanceDataDir(path.join(env.DATA_ROOT, id))
 
   await db
     .update(instances)
