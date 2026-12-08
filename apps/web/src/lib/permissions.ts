@@ -73,6 +73,13 @@ export function canStopInstance(
   return hasPermission(me, PERMISSIONS.INSTANCE_STOP, instanceId)
 }
 
+export function canRestartInstance(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.INSTANCE_RESTART, instanceId)
+}
+
 export function canDeleteInstance(
   me: MeResponse | null | undefined,
   instanceId?: string

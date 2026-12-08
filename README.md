@@ -150,7 +150,11 @@ Vanilla, Paper, Purpur, Fabric, Forge, Quilt, Spigot (`TYPE` itzg).
 
 ## Ops por instancia (`/servers/[id]`)
 
-- Consola: logs + comando (RCON / `rcon-cli`)
+Layout tipo Marcternos v1: **sidebar** (Dashboard · Jugadores · Archivos · Backups · Propiedades · Gamerules · Plugins · Ajustes) + topbar **start / restart / stop** en todas las secciones.
+
+Rutas anidadas: `/servers/[id]`, `/players`, `/files`, `/backups`, `/properties`, `/gamerules`, `/addons`, `/settings`.
+
+- Dashboard: cards de estado + consola live (poll logs)
 - Jugadores: online, op/deop, whitelist, ban/pardon
 - `server.properties` editor básico
 - **Gamerules** vía RCON (servidor en marcha)
@@ -159,6 +163,19 @@ Vanilla, Paper, Purpur, Fabric, Forge, Quilt, Spigot (`TYPE` itzg).
 - Addons lite: `plugins/` o `mods/` según software
 - Catálogo de versiones MC cacheado (TTL 6h) en create/edit
 - Ajustes por instancia: memoria / JVM / puerto / software+versión (`PATCH`, aplica al recrear contenedor)
+- Restart: `POST /api/instances/:id/restart` (`instance.restart`)
+
+### Actualizar NAS tras este rebuild UX
+
+Tras `git pull` en `/volume1/docker/marcternos`:
+
+```bash
+# Solo web (sidebar + dashboard + i18n UI)
+docker compose up -d --build web
+
+# Si aún no desplegaste el endpoint restart (commit API):
+docker compose up -d --build api web
+```
 
 ## Audit, usuarios y ajustes
 
