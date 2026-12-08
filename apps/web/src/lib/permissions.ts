@@ -1,0 +1,74 @@
+import { PERMISSIONS, type Permission } from "@marcternos/shared"
+import type { EffectivePermission, MeResponse } from "./types"
+
+export function normalizePermissionKey(entry: EffectivePermission): string {
+  if (typeof entry === "string") {
+    return entry.includes("@") ? entry.split("@")[0] : entry
+  }
+
+  return entry.permission
+}
+
+export function hasPermission(
+  me: MeResponse | null | undefined,
+  permission: Permission,
+  instanceId?: string
+): boolean {
+  if (!me?.permissions?.length) {
+    return false
+  }
+
+  return me.permissions.some((entry) => {
+    if (typeof entry === "string") {
+      if (entry === permission) {
+        return true
+      }
+
+      if (instanceId && entry === `${permission}@${instanceId}`) {
+        return true
+      }
+
+      return false
+    }
+
+    if (entry.permission !== permission) {
+      return false
+    }
+
+    if (entry.scopeType === "global" || !entry.instanceId) {
+      return true
+    }
+
+    return Boolean(instanceId && entry.instanceId === instanceId)
+  })
+}
+
+export function canViewUsers(me: MeResponse | null | undefined) {
+  return hasPermission(me, PERMISSIONS.USERS_VIEW)
+}
+
+export function canManageUsers(me: MeResponse | null | undefined) {
+  return hasPermission(me, PERMISSIONS.USERS_MANAGE)
+}
+
+export function canViewInstances(me: MeResponse | null | undefined) {
+  return hasPermission(me, PERMISSIONS.INSTANCE_VIEW)
+}
+
+export function canCreateInstances(me: MeResponse | null | undefined) {
+  return hasPermission(me, PERMISSIONS.INSTANCE_CREATE)
+}
+
+export function canStartInstance(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.INSTANCE_START, instanceId)
+}
+
+export function canStopInstance(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.INSTANCE_STOP, instanceId)
+}

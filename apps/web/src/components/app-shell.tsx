@@ -1,0 +1,127 @@
+"use client"
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { LogOut, Server, Users } from "lucide-react"
+import { PANEL_VERSION } from "@marcternos/shared"
+import { useAuth } from "@/lib/auth-context"
+import { canViewUsers } from "@/lib/permissions"
+import { cn } from "@/lib/utils"
+
+interface AppShellProps {
+  children: React.ReactNode
+  title: string
+  description?: string
+}
+
+export function AppShell({ children, title, description }: AppShellProps) {
+  const pathname = usePathname()
+  const { me, signOut, isLoading } = useAuth()
+  const showUsers = canViewUsers(me)
+
+  const navItems = [
+    {
+      href: "/",
+      label: "Servidores",
+      icon: Server,
+      visible: true
+    },
+    {
+      href: "/users",
+      label: "Usuarios",
+      icon: Users,
+      visible: showUsers
+    }
+  ].filter((item) => item.visible)
+
+  return (
+    <div className="flex min-h-full flex-1 flex-col">
+      <header className="border-b border-stone-200/80 bg-[#f7faf6]/90 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-[family-name:var(--font-display)] text-2xl tracking-tight text-stone-900">
+                marcternos
+              </p>
+              <p className="text-sm text-stone-500">
+                Tu casa de servidores Minecraft
+              </p>
+            </div>
+
+            {me ? (
+              <div className="flex items-center gap-3">
+                <div className="text-right text-sm">
+                  <p className="font-medium text-stone-800">{me.user.name}</p>
+                  <p className="text-stone-500">{me.user.email}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
+                  aria-label="Cerrar sesión"
+                  tabIndex={0}
+                >
+                  <LogOut className="size-4" aria-hidden />
+                  Salir
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          <nav
+            className="flex flex-wrap gap-2"
+            aria-label="Navegación principal"
+          >
+            {navItems.map((item) => {
+              const Icon = item.icon
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(item.href)
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40",
+                    isActive
+                      ? "bg-emerald-700 text-white"
+                      : "bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-50"
+                  )}
+                  aria-current={isActive ? "page" : undefined}
+                >
+                  <Icon className="size-4" aria-hidden />
+                  {item.label}
+                </Link>
+              )
+            })}
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+        <div className="space-y-1">
+          <h1 className="font-[family-name:var(--font-display)] text-3xl tracking-tight text-stone-900">
+            {title}
+          </h1>
+          {description ? (
+            <p className="max-w-2xl text-stone-600">{description}</p>
+          ) : null}
+        </div>
+
+        {isLoading ? (
+          <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+            Cargando sesión…
+          </p>
+        ) : (
+          children
+        )}
+      </main>
+
+      <footer className="mt-auto border-t border-stone-200 bg-[#eef2eb] px-4 py-4 text-center text-sm text-stone-500 sm:px-6">
+        marcternos v{PANEL_VERSION}
+      </footer>
+    </div>
+  )
+}

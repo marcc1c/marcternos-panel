@@ -1,0 +1,114 @@
+import type { Permission, PermissionGrant, RolePreset } from "@marcternos/shared"
+
+export type ApiErrorCode =
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "VALIDATION"
+  | "CONFLICT"
+  | "DOCKER_UNAVAILABLE"
+  | "INTERNAL"
+
+export interface ApiErrorBody {
+  error: {
+    code: ApiErrorCode
+    message: string
+  }
+}
+
+export interface MeUser {
+  id: string
+  email: string
+  name: string
+  rolePreset: RolePreset | null
+}
+
+export type EffectivePermission = Permission | PermissionGrant | string
+
+export interface MeResponse {
+  user: MeUser
+  permissions: EffectivePermission[]
+}
+
+export type InstanceStatus =
+  | "running"
+  | "stopped"
+  | "starting"
+  | "stopping"
+  | "error"
+  | "unknown"
+
+export type InstanceSoftware =
+  | "VANILLA"
+  | "PAPER"
+  | "PURPUR"
+  | "FABRIC"
+  | "FORGE"
+  | "QUILT"
+  | "SPIGOT"
+
+export interface Instance {
+  id: string
+  name: string
+  software: InstanceSoftware
+  version: string
+  mcPort: number
+  memory: string
+  status: InstanceStatus
+  containerId: string | null
+  createdAt: string
+  updatedAt: string
+  dockerError?: string
+}
+
+export interface InstancesResponse {
+  instances: Instance[]
+}
+
+export interface CreateInstanceBody {
+  name: string
+  software: InstanceSoftware
+  version: string
+  memory: string
+  mcPort: number
+  start?: boolean
+}
+
+export interface PanelUser {
+  id: string
+  email: string
+  name: string
+  rolePreset: RolePreset | null
+  permissions: PermissionGrant[]
+  createdAt: string
+}
+
+export interface UsersResponse {
+  users: PanelUser[]
+}
+
+export interface CreateUserBody {
+  email: string
+  password: string
+  name: string
+  rolePreset?: RolePreset | null
+  permissions?: PermissionGrant[]
+}
+
+export const INSTANCE_SOFTWARE_OPTIONS: InstanceSoftware[] = [
+  "VANILLA",
+  "PAPER",
+  "PURPUR",
+  "FABRIC",
+  "FORGE",
+  "QUILT",
+  "SPIGOT"
+]
+
+export const ROLE_PRESET_OPTIONS: RolePreset[] = [
+  "owner",
+  "admin",
+  "operator",
+  "viewer",
+  "friend"
+]
