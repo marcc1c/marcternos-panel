@@ -80,7 +80,8 @@ services:
     environment:
       BASE_URL: ${BASE_URL:-http://localhost:3847}
       TRUST_PROXY: ${TRUST_PROXY:-true}
-      API_INTERNAL_URL: ${API_INTERNAL_URL:-http://api:3848}
+      # Always compose DNS — do not interpolate from .env (users often set NAS IP / ":3848").
+      API_INTERNAL_URL: http://api:3848
       # Empty = browser calls same-origin /api (proxied to api service)
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
       NEXT_PUBLIC_PANEL_VERSION: ${NEXT_PUBLIC_PANEL_VERSION:-0.1.0}

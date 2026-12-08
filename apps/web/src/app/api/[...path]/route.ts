@@ -1,10 +1,22 @@
 import { type NextRequest, NextResponse } from "next/server"
 
 function getInternalApiBase() {
-  return (
-    process.env.API_INTERNAL_URL?.replace(/\/$/, "") ||
-    "http://localhost:3848"
-  )
+  const raw = process.env.API_INTERNAL_URL?.trim().replace(/\/$/, "") || ""
+  const fallback = "http://localhost:3848"
+
+  if (!raw) {
+    return fallback
+  }
+
+  try {
+    const url = new URL(raw.includes("://") ? raw : `http://${raw}`)
+    if (!url.hostname || url.hostname === "3848" || /^\d+$/.test(url.hostname)) {
+      return fallback
+    }
+    return url.origin
+  } catch {
+    return fallback
+  }
 }
 
 async function proxyRequest(
