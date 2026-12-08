@@ -1,0 +1,110 @@
+import type { FastifyInstance } from "fastify"
+import { PERMISSIONS } from "@marcternos/shared"
+import type { Auth } from "../auth/index.js"
+import type { Db } from "../db/index.js"
+import type { Env } from "../env.js"
+import { requireSession } from "../middleware/session.js"
+import { assertPermission } from "../services/permissions.js"
+import type { DockerService } from "../services/docker.js"
+import { getInstanceLogs, sendConsoleCommand } from "../services/console.js"
+import {
+  banPlayer,
+  deopPlayer,
+  listPlayers,
+  opPlayer,
+  pardonPlayer,
+  whitelistAdd,
+  whitelistRemove
+} from "../services/players.js"
+import { getProperties, updateProperties } from "../services/properties.js"
+
+function bodyObject(request: { body: unknown }): Record<string, unknown> {
+  return request.body && typeof request.body === "object"
+    ? (request.body as Record<string, unknown>)
+    : {}
+}
+
+export function registerOpsRoutes(
+  app: FastifyInstance,
+  deps: { auth: Auth; db: Db; env: Env; docker: DockerService }
+): void {
+  app.get("/api/instances/:id/logs", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.CONSOLE_READ, id)
+    const tailRaw = (request.query as { tail?: string }).tail
+    const tail = tailRaw ? Number(tailRaw) : 200
+    return getInstanceLogs(deps.db, deps.docker, deps.env, id, tail)
+  })
+
+  app.post("/api/instances/:id/console", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.CONSOLE_WRITE, id)
+    const body = bodyObject(request)
+    return sendConsoleCommand(deps.db, deps.docker, id, body.command)
+  })
+
+  app.get("/api/instances/:id/players", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.PLAYERS_VIEW, id)
+    return listPlayers(deps.db, deps.docker, deps.env, id)
+  })
+
+  app.post("/api/instances/:id/players/op", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
+    return opPlayer(deps.db, deps.docker, deps.env, id, bodyObject(request))
+  })
+
+  app.post("/api/instances/:id/players/deop", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
+    return deopPlayer(deps.db, deps.docker, deps.env, id, bodyObject(request))
+  })
+
+  app.post("/api/instances/:id/players/whitelist/add", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
+    return whitelistAdd(deps.db, deps.docker, deps.env, id, bodyObject(request))
+  })
+
+  app.post("/api/instances/:id/players/whitelist/remove", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
+    return whitelistRemove(deps.db, deps.docker, deps.env, id, bodyObject(request))
+  })
+
+  app.post("/api/instances/:id/players/ban", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
+    return banPlayer(deps.db, deps.docker, deps.env, id, bodyObject(request))
+  })
+
+  app.post("/api/instances/:id/players/pardon", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
+    return pardonPlayer(deps.db, deps.docker, deps.env, id, bodyObject(request))
+  })
+
+  app.get("/api/instances/:id/properties", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.INSTANCE_VIEW, id)
+    return getProperties(deps.db, deps.env, id)
+  })
+
+  app.put("/api/instances/:id/properties", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.INSTANCE_UPDATE, id)
+    return updateProperties(deps.db, deps.env, id, bodyObject(request))
+  })
+}

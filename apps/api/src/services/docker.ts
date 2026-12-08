@@ -2,7 +2,7 @@ import { access } from "node:fs/promises"
 import { constants as fsConstants } from "node:fs"
 import Docker from "dockerode"
 import type { Env } from "../env.js"
-import { ApiError, dockerUnavailable } from "../lib/errors.js"
+import { ApiError, conflict, dockerUnavailable } from "../lib/errors.js"
 import type { InstanceRow } from "../db/schema.js"
 
 export type DockerStatus =
@@ -31,6 +31,11 @@ export interface DockerService {
     containerId: string | null
   }>
   removeContainer: (instance: InstanceRow) => Promise<void>
+  getLogs: (
+    instance: InstanceRow,
+    tail?: number
+  ) => Promise<{ lines: string[]; source: "docker" }>
+  execRcon: (instance: InstanceRow, command: string) => Promise<string>
 }
 
 function parseMemoryBytes(memory: string): number {
@@ -185,7 +190,9 @@ export function createDockerService(env: Env): DockerService {
           "EULA=TRUE",
           `TYPE=${instance.software}`,
           `VERSION=${instance.version}`,
-          `MEMORY=${instance.memory}`
+          `MEMORY=${instance.memory}`,
+          "ENABLE_RCON=true",
+          `RCON_PASSWORD=${env.AUTH_SECRET.slice(0, 24)}`
         ],
         HostConfig: {
           Binds: [`${hostDataPath}:/data`],
@@ -263,6 +270,64 @@ export function createDockerService(env: Env): DockerService {
     await container.remove({ force: true })
   }
 
+  const getLogs: DockerService["getLogs"] = async (instance, tail = 200) => {
+    const docker = await ensureAvailable()
+    const container = await findContainer(docker, instance)
+    if (!container) {
+      return { lines: [], source: "docker" }
+    }
+
+    const buffer = (await container.logs({
+      stdout: true,
+      stderr: true,
+      tail,
+      timestamps: false
+    })) as Buffer
+
+    const text = buffer.toString("utf8")
+    // Docker multiplexed stream often prefixes frames; strip non-printables lightly
+    const cleaned = text.replace(/\u0000/g, "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "")
+    const lines = cleaned
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^[^\x20-\x7E]* /, "").trimEnd())
+      .filter((line) => line.length > 0)
+
+    return { lines, source: "docker" }
+  }
+
+  const execRcon: DockerService["execRcon"] = async (instance, command) => {
+    const docker = await ensureAvailable()
+    const container = await findContainer(docker, instance)
+    if (!container) {
+      throw dockerUnavailable("Container not found for RCON")
+    }
+
+    const info = await container.inspect()
+    if (!info.State.Running) {
+      throw conflict("Instance is not running")
+    }
+
+    const exec = await container.exec({
+      Cmd: ["rcon-cli", ...command.split(" ").filter(Boolean)],
+      AttachStdout: true,
+      AttachStderr: true
+    })
+
+    const stream = await exec.start({ hijack: true, stdin: false })
+    const chunks: Buffer[] = []
+
+    await new Promise<void>((resolve, reject) => {
+      stream.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)))
+      stream.on("error", reject)
+      stream.on("end", () => resolve())
+    })
+
+    return Buffer.concat(chunks)
+      .toString("utf8")
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "")
+      .trim()
+  }
+
   return {
     isAvailable,
     ensureAvailable,
@@ -270,6 +335,8 @@ export function createDockerService(env: Env): DockerService {
     inspectStatus,
     startInstance,
     stopInstance,
-    removeContainer
+    removeContainer,
+    getLogs,
+    execRcon
   }
 }
