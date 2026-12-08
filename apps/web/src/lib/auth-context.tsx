@@ -10,6 +10,7 @@ import {
   type ReactNode
 } from "react"
 import { usePathname, useRouter } from "next/navigation"
+import { useI18n } from "@/i18n/locale-provider"
 import { ApiError, apiFetch } from "./api"
 import type { MeResponse } from "./types"
 
@@ -32,6 +33,7 @@ interface AuthProviderProps {
 export function AuthProvider({ children }: AuthProviderProps) {
   const router = useRouter()
   const pathname = usePathname()
+  const { t } = useI18n()
   const [me, setMe] = useState<MeResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -50,11 +52,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
 
       const message =
-        err instanceof Error ? err.message : "No se pudo cargar la sesión"
+        err instanceof Error ? err.message : t("common.sessionLoadError")
       setError(message)
       return null
     }
-  }, [])
+  }, [t])
 
   const signOut = useCallback(async () => {
     try {

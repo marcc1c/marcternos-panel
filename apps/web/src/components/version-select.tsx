@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { Field, Input, Select } from "@/components/ui/field"
+import { useI18n } from "@/i18n/locale-provider"
 import { ApiError, apiFetch } from "@/lib/api"
 import type { InstanceSoftware } from "@/lib/types"
 
@@ -28,6 +29,7 @@ export function VersionSelect({
   id = "instance-version",
   disabled
 }: VersionSelectProps) {
+  const { t } = useI18n()
   const [versions, setVersions] = useState<string[]>(["LATEST"])
   const [hint, setHint] = useState<string | null>(null)
   const [custom, setCustom] = useState(false)
@@ -46,8 +48,8 @@ export function VersionSelect({
         setVersions(data.versions.length > 0 ? data.versions : ["LATEST"])
         setHint(
           data.stale
-            ? `Catálogo en caché (stale · ${data.source})`
-            : `Catálogo ${data.source}`
+            ? t("versionSelect.catalogCached", { source: data.source })
+            : t("versionSelect.catalogSource", { source: data.source })
         )
         if (!data.versions.includes(value) && value !== "LATEST") {
           setCustom(true)
@@ -60,7 +62,7 @@ export function VersionSelect({
         setHint(
           err instanceof ApiError
             ? err.message
-            : "No se pudo cargar el catálogo; usa LATEST o escribe a mano"
+            : t("versionSelect.loadError")
         )
         setCustom(true)
       }
@@ -68,16 +70,16 @@ export function VersionSelect({
     return () => {
       cancelled = true
     }
-  }, [software])
+  }, [software, t])
 
   const inList = versions.includes(value)
 
   return (
     <div className="space-y-2">
       <Field
-        label="Versión"
+        label={t("versionSelect.label")}
         htmlFor={id}
-        hint={hint ?? "LATEST o elige del catálogo"}
+        hint={hint ?? t("versionSelect.hintDefault")}
       >
         {custom || !inList ? (
           <Input
@@ -85,7 +87,7 @@ export function VersionSelect({
             disabled={disabled}
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            placeholder="LATEST o 1.21.4"
+            placeholder={t("versionSelect.placeholder")}
           />
         ) : (
           <Select
@@ -105,7 +107,7 @@ export function VersionSelect({
                 {version}
               </option>
             ))}
-            <option value="__custom__">Otra…</option>
+            <option value="__custom__">{t("versionSelect.other")}</option>
           </Select>
         )}
       </Field>
@@ -120,7 +122,7 @@ export function VersionSelect({
             }
           }}
         >
-          Volver al catálogo
+          {t("versionSelect.backToCatalog")}
         </button>
       ) : null}
     </div>

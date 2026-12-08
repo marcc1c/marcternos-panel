@@ -1,6 +1,9 @@
 import type { Metadata } from "next"
 import { JetBrains_Mono, Outfit, Sora } from "next/font/google"
 import { AuthProvider } from "@/lib/auth-context"
+import { getRequestLocale } from "@/i18n/get-request-locale"
+import { LocaleProvider } from "@/i18n/locale-provider"
+import { catalogs } from "@/i18n/messages"
 import "./globals.css"
 
 const outfit = Outfit({
@@ -18,26 +21,33 @@ const sora = Sora({
   subsets: ["latin"]
 })
 
-export const metadata: Metadata = {
-  title: "marcternos",
-  description: "Panel self-hosted para gestionar servidores Minecraft",
-  icons: {
-    icon: [
-      { url: "/favicon.ico" },
-      { url: "/brand/ui_icon_marcternos_mark.png", type: "image/png" }
-    ],
-    apple: "/brand/ui_icon_marcternos_mark.png"
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getRequestLocale()
+  return {
+    title: "marcternos",
+    description: catalogs[locale].meta.description,
+    icons: {
+      icon: [
+        { url: "/favicon.ico" },
+        { url: "/brand/ui_icon_marcternos_mark.png", type: "image/png" }
+      ],
+      apple: "/brand/ui_icon_marcternos_mark.png"
+    }
   }
 }
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const locale = await getRequestLocale()
+
   return (
     <html
-      lang="es"
+      lang={locale}
       className={`${outfit.variable} ${jetbrainsMono.variable} ${sora.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col text-stone-900">
-        <AuthProvider>{children}</AuthProvider>
+        <LocaleProvider initialLocale={locale}>
+          <AuthProvider>{children}</AuthProvider>
+        </LocaleProvider>
       </body>
     </html>
   )

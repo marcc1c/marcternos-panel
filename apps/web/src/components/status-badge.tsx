@@ -1,14 +1,8 @@
+"use client"
+
+import { useI18n } from "@/i18n/locale-provider"
 import { cn } from "@/lib/utils"
 import type { InstanceStatus } from "@/lib/types"
-
-const STATUS_LABELS: Record<InstanceStatus, string> = {
-  running: "En marcha",
-  stopped: "Parado",
-  starting: "Arrancando",
-  stopping: "Parando",
-  error: "Error",
-  unknown: "Desconocido"
-}
 
 const STATUS_STYLES: Record<InstanceStatus, string> = {
   running: "bg-emerald-100 text-emerald-800 ring-emerald-200",
@@ -25,6 +19,8 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
+  const { t } = useI18n()
+
   return (
     <span
       className={cn(
@@ -33,7 +29,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
         className
       )}
     >
-      {STATUS_LABELS[status]}
+      {t(`status.${status}`)}
     </span>
   )
 }

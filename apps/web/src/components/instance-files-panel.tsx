@@ -10,6 +10,7 @@ import {
 import { Folder, FileText, RefreshCw, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field, Input } from "@/components/ui/field"
+import { useI18n } from "@/i18n/locale-provider"
 import { apiFetch, getApiBaseUrl } from "@/lib/api"
 import type { FileContentResponse, FileEntry, FilesListResponse } from "@/lib/types"
 
@@ -24,6 +25,7 @@ export function InstanceFilesPanel({
   canManage,
   onError
 }: InstanceFilesPanelProps) {
+  const { t } = useI18n()
   const [currentPath, setCurrentPath] = useState("")
   const [entries, setEntries] = useState<FileEntry[]>([])
   const [busy, setBusy] = useState(false)
@@ -44,12 +46,12 @@ export function InstanceFilesPanel({
         )
         setEntries(data.entries ?? [])
       } catch (err) {
-        onError(err instanceof Error ? err.message : "No se pudo listar archivos")
+        onError(err instanceof Error ? err.message : t("files.listError"))
       } finally {
         setBusy(false)
       }
     },
-    [instanceId, onError]
+    [instanceId, onError, t]
   )
 
   useEffect(() => {
@@ -83,7 +85,7 @@ export function InstanceFilesPanel({
       setEditorPath(data.path)
       setEditorContent(data.content)
     } catch (err) {
-      onError(err instanceof Error ? err.message : "No se pudo abrir el archivo")
+      onError(err instanceof Error ? err.message : t("files.openError"))
     } finally {
       setBusy(false)
     }
@@ -102,7 +104,7 @@ export function InstanceFilesPanel({
         body: { path: editorPath, content: editorContent }
       })
     } catch (err) {
-      onError(err instanceof Error ? err.message : "No se pudo guardar")
+      onError(err instanceof Error ? err.message : t("files.saveError"))
     } finally {
       setBusy(false)
     }
@@ -113,7 +115,7 @@ export function InstanceFilesPanel({
       return
     }
     const target = currentPath ? `${currentPath}/${name}` : name
-    if (!window.confirm(`¿Borrar «${target}»?`)) {
+    if (!window.confirm(t("files.confirmDelete", { path: target }))) {
       return
     }
     setBusy(true)
@@ -128,7 +130,7 @@ export function InstanceFilesPanel({
       }
       await load(currentPath)
     } catch (err) {
-      onError(err instanceof Error ? err.message : "No se pudo borrar")
+      onError(err instanceof Error ? err.message : t("files.deleteError"))
     } finally {
       setBusy(false)
     }
@@ -151,7 +153,7 @@ export function InstanceFilesPanel({
       setNewFolder("")
       await load(currentPath)
     } catch (err) {
-      onError(err instanceof Error ? err.message : "No se pudo crear carpeta")
+      onError(err instanceof Error ? err.message : t("files.mkdirError"))
     } finally {
       setBusy(false)
     }
@@ -180,7 +182,7 @@ export function InstanceFilesPanel({
       }
       await load(currentPath)
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Upload fallido")
+      onError(err instanceof Error ? err.message : t("files.uploadError"))
     } finally {
       setBusy(false)
       event.target.value = ""
@@ -188,10 +190,10 @@ export function InstanceFilesPanel({
   }
 
   return (
-    <section className="space-y-4" aria-label="Archivos">
+    <section className="space-y-4" aria-label={t("files.aria")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-stone-600">
-          /{currentPath || "(raíz de la instancia)"}
+          /{currentPath || t("files.root")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -200,7 +202,7 @@ export function InstanceFilesPanel({
             onClick={goUp}
             disabled={!currentPath || busy}
           >
-            Subir
+            {t("files.up")}
           </Button>
           <Button
             size="sm"
@@ -209,7 +211,7 @@ export function InstanceFilesPanel({
             disabled={busy}
           >
             <RefreshCw className="size-3.5" aria-hidden />
-            Actualizar
+            {t("common.refresh")}
           </Button>
         </div>
       </div>
@@ -218,18 +220,18 @@ export function InstanceFilesPanel({
         <div className="flex flex-wrap gap-3">
           <form onSubmit={(event) => void handleMkdir(event)} className="flex gap-2">
             <Input
-              aria-label="Nueva carpeta"
-              placeholder="nueva-carpeta"
+              aria-label={t("files.newFolderAria")}
+              placeholder={t("files.newFolderPlaceholder")}
               value={newFolder}
               onChange={(event) => setNewFolder(event.target.value)}
             />
             <Button type="submit" size="sm" disabled={busy || !newFolder.trim()}>
-              Crear carpeta
+              {t("files.createFolder")}
             </Button>
           </form>
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium text-stone-800 ring-1 ring-stone-300 hover:bg-stone-50">
             <Upload className="size-4" aria-hidden />
-            Subir archivo
+            {t("files.uploadFile")}
             <input
               type="file"
               className="hidden"
@@ -241,7 +243,7 @@ export function InstanceFilesPanel({
 
       <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white/85 ring-1 ring-stone-200">
         {entries.length === 0 ? (
-          <li className="px-4 py-6 text-sm text-stone-500">Carpeta vacía</li>
+          <li className="px-4 py-6 text-sm text-stone-500">{t("files.empty")}</li>
         ) : null}
         {entries.map((entry) => (
           <li
@@ -272,7 +274,7 @@ export function InstanceFilesPanel({
                     currentPath ? `${currentPath}/${entry.name}` : entry.name
                   )}`}
                 >
-                  Descargar
+                  {t("files.download")}
                 </a>
               ) : null}
               {canManage ? (
@@ -281,7 +283,7 @@ export function InstanceFilesPanel({
                   className="font-medium text-rose-700 hover:underline"
                   onClick={() => void handleDelete(entry.name)}
                 >
-                  Borrar
+                  {t("files.delete")}
                 </button>
               ) : null}
             </div>
@@ -294,7 +296,10 @@ export function InstanceFilesPanel({
           onSubmit={(event) => void saveFile(event)}
           className="space-y-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200"
         >
-          <Field label={`Editar ${editorPath}`} htmlFor="file-editor">
+          <Field
+            label={t("files.editLabel", { path: editorPath })}
+            htmlFor="file-editor"
+          >
             <textarea
               id="file-editor"
               className="min-h-56 w-full rounded-xl border border-stone-300 bg-white p-3 font-mono text-xs leading-5 text-stone-800 outline-none focus:ring-2 focus:ring-emerald-600/40"
@@ -305,7 +310,7 @@ export function InstanceFilesPanel({
           </Field>
           {canManage ? (
             <Button type="submit" disabled={busy}>
-              Guardar archivo
+              {t("files.saveFile")}
             </Button>
           ) : null}
         </form>

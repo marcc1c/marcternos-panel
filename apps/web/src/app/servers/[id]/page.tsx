@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/status-badge"
 import { VersionSelect } from "@/components/version-select"
 import { Button } from "@/components/ui/button"
 import { Field, Input, Select } from "@/components/ui/field"
+import { useI18n } from "@/i18n/locale-provider"
 import { ApiError, apiFetch } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import {
@@ -52,6 +53,7 @@ export default function InstanceDetailPage() {
   const params = useParams<{ id: string }>()
   const instanceId = params.id
   const { me, isLoading } = useAuth()
+  const { t } = useI18n()
 
   const [tab, setTab] = useState<TabId>("console")
   const [instance, setInstance] = useState<Instance | null>(null)
@@ -87,17 +89,17 @@ export default function InstanceDetailPage() {
 
   const tabs = useMemo(() => {
     const items: Array<{ id: TabId; label: string; visible: boolean }> = [
-      { id: "console", label: "Consola", visible: canRead || canWrite },
-      { id: "players", label: "Jugadores", visible: canSeePlayers },
-      { id: "properties", label: "Propiedades", visible: true },
-      { id: "gamerules", label: "Gamerules", visible: true },
-      { id: "config", label: "Ajustes", visible: true },
-      { id: "addons", label: "Addons", visible: canSeeFiles },
-      { id: "files", label: "Archivos", visible: canSeeFiles },
-      { id: "backups", label: "Backups", visible: canSeeBackups }
+      { id: "console", label: t("instance.tabConsole"), visible: canRead || canWrite },
+      { id: "players", label: t("instance.tabPlayers"), visible: canSeePlayers },
+      { id: "properties", label: t("instance.tabProperties"), visible: true },
+      { id: "gamerules", label: t("instance.tabGamerules"), visible: true },
+      { id: "config", label: t("instance.tabConfig"), visible: true },
+      { id: "addons", label: t("instance.tabAddons"), visible: canSeeFiles },
+      { id: "files", label: t("instance.tabFiles"), visible: canSeeFiles },
+      { id: "backups", label: t("instance.tabBackups"), visible: canSeeBackups }
     ]
     return items.filter((item) => item.visible)
-  }, [canRead, canWrite, canSeePlayers, canSeeBackups, canSeeFiles])
+  }, [canRead, canWrite, canSeePlayers, canSeeBackups, canSeeFiles, t])
 
   const loadInstance = useCallback(async () => {
     try {
@@ -112,17 +114,15 @@ export default function InstanceDetailPage() {
         jvmArgs: data.jvmArgs ?? ""
       })
       if (data.pendingRestart) {
-        setConfigNote(
-          "Hay cambios guardados: reinicia (parar + arrancar) para aplicarlos al contenedor."
-        )
+        setConfigNote(t("instance.pendingRestart"))
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         return
       }
-      setError(err instanceof Error ? err.message : "No se pudo cargar la instancia")
+      setError(err instanceof Error ? err.message : t("instance.loadError"))
     }
-  }, [instanceId])
+  }, [instanceId, t])
 
   const loadLogs = useCallback(async () => {
     if (!canRead) {
@@ -135,9 +135,9 @@ export default function InstanceDetailPage() {
       setLogs(data.lines ?? [])
       setLogSource(data.source)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudieron cargar los logs")
+      setError(err instanceof Error ? err.message : t("instance.logsError"))
     }
-  }, [canRead, instanceId])
+  }, [canRead, instanceId, t])
 
   const loadPlayers = useCallback(async () => {
     if (!canSeePlayers) {
@@ -150,10 +150,10 @@ export default function InstanceDetailPage() {
       setPlayers(data)
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "No se pudieron cargar los jugadores"
+        err instanceof Error ? err.message : t("instance.playersError")
       )
     }
-  }, [canSeePlayers, instanceId])
+  }, [canSeePlayers, instanceId, t])
 
   const loadProperties = useCallback(async () => {
     try {
@@ -169,10 +169,10 @@ export default function InstanceDetailPage() {
       )
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "No se pudieron cargar las propiedades"
+        err instanceof Error ? err.message : t("instance.propertiesError")
       )
     }
-  }, [instanceId])
+  }, [instanceId, t])
 
   useEffect(() => {
     if (!isLoading && me && instanceId) {
@@ -217,11 +217,11 @@ export default function InstanceDetailPage() {
         `/api/instances/${instanceId}/console`,
         { method: "POST", body: { command: command.trim() } }
       )
-      setCommandOutput(result.output || "(sin salida)")
+      setCommandOutput(result.output || t("instance.noOutput"))
       setCommand("")
       await loadLogs()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo enviar el comando")
+      setError(err instanceof Error ? err.message : t("instance.commandError"))
     } finally {
       setBusy(false)
     }
@@ -241,7 +241,9 @@ export default function InstanceDetailPage() {
       setPlayerName("")
       await loadPlayers()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Acción de jugador fallida")
+      setError(
+        err instanceof Error ? err.message : t("instance.playerActionError")
+      )
     } finally {
       setBusy(false)
     }
@@ -278,12 +280,12 @@ export default function InstanceDetailPage() {
       })
       setConfigNote(
         updated.pendingRestart
-          ? "Guardado. El servidor sigue en marcha: para y arranca para aplicar memoria/puerto/versión."
-          : "Guardado. Se aplicará al próximo arranque."
+          ? t("instance.savedNeedsRestart")
+          : t("instance.savedNextBoot")
       )
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "No se pudieron guardar los ajustes"
+        err instanceof Error ? err.message : t("instance.saveConfigError")
       )
     } finally {
       setBusy(false)
@@ -323,7 +325,7 @@ export default function InstanceDetailPage() {
       )
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "No se pudieron guardar las propiedades"
+        err instanceof Error ? err.message : t("instance.savePropertiesError")
       )
     } finally {
       setBusy(false)
@@ -332,8 +334,8 @@ export default function InstanceDetailPage() {
 
   return (
     <AppShell
-      title={instance?.name ?? "Instancia"}
-      description="Consola, jugadores, ajustes y archivos del mundo."
+      title={instance?.name ?? t("instance.fallbackTitle")}
+      description={t("instance.description")}
     >
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -342,7 +344,7 @@ export default function InstanceDetailPage() {
             className="inline-flex items-center gap-2 text-sm font-medium text-emerald-800 hover:underline"
           >
             <ArrowLeft className="size-4" aria-hidden />
-            Volver a servidores
+            {t("instance.back")}
           </Link>
           {instance ? (
             <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
@@ -364,7 +366,11 @@ export default function InstanceDetailPage() {
           </p>
         ) : null}
 
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Secciones">
+        <div
+          className="flex flex-wrap gap-2"
+          role="tablist"
+          aria-label={t("instance.tabsAria")}
+        >
           {tabs.map((item) => (
             <button
               key={item.id}
@@ -385,10 +391,12 @@ export default function InstanceDetailPage() {
         </div>
 
         {tab === "console" ? (
-          <section className="space-y-4" aria-label="Consola">
+          <section className="space-y-4" aria-label={t("instance.tabConsole")}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm text-stone-600">
-                Logs ({logSource || "—"}) · últimos 200
+                {t("instance.logsMeta", {
+                  source: logSource || t("common.emDash")
+                })}
               </p>
               {canRead ? (
                 <Button
@@ -398,12 +406,12 @@ export default function InstanceDetailPage() {
                   disabled={busy}
                 >
                   <RefreshCw className="size-3.5" aria-hidden />
-                  Actualizar
+                  {t("common.refresh")}
                 </Button>
               ) : null}
             </div>
             <pre className="max-h-80 overflow-auto rounded-2xl bg-stone-900 p-4 font-mono text-xs leading-5 text-stone-100">
-              {logs.length > 0 ? logs.join("\n") : "Sin logs todavía."}
+              {logs.length > 0 ? logs.join("\n") : t("instance.noLogs")}
             </pre>
             {canWrite ? (
               <form
@@ -411,19 +419,21 @@ export default function InstanceDetailPage() {
                 className="flex flex-col gap-3 sm:flex-row"
               >
                 <Input
-                  aria-label="Comando de consola"
-                  placeholder="say Hola desde marcternos"
+                  aria-label={t("instance.commandAria")}
+                  placeholder={t("instance.commandPlaceholder")}
                   value={command}
                   onChange={(event) => setCommand(event.target.value)}
                   className="flex-1"
                 />
                 <Button type="submit" disabled={busy || !command.trim()}>
                   <Send className="size-4" aria-hidden />
-                  Enviar
+                  {t("instance.send")}
                 </Button>
               </form>
             ) : (
-              <p className="text-sm text-stone-500">Solo lectura de consola.</p>
+              <p className="text-sm text-stone-500">
+                {t("instance.consoleReadOnly")}
+              </p>
             )}
             {commandOutput ? (
               <pre className="rounded-xl bg-white p-3 text-sm text-stone-700 ring-1 ring-stone-200">
@@ -434,143 +444,160 @@ export default function InstanceDetailPage() {
         ) : null}
 
         {tab === "players" ? (
-          <section className="space-y-5" aria-label="Jugadores">
+          <section className="space-y-5" aria-label={t("instance.tabPlayers")}>
             {!players ? (
               <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
-                Cargando jugadores…
+                {t("instance.loadingPlayers")}
               </p>
             ) : null}
             {players ? (
               <>
-
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-stone-600">
-                Online vía {players.onlineSource}
-              </p>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void loadPlayers()}
-                disabled={busy}
-              >
-                <RefreshCw className="size-3.5" aria-hidden />
-                Actualizar
-              </Button>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              {(
-                [
-                  ["En línea", players.online],
-                  ["Ops", players.ops],
-                  ["Whitelist", players.whitelist],
-                  ["Baneados", players.banned]
-                ] as const
-              ).map(([title, list]) => (
-                <div
-                  key={title}
-                  className="rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200"
-                >
-                  <h2 className="font-medium text-stone-900">{title}</h2>
-                  <ul className="mt-2 space-y-1 text-sm text-stone-600">
-                    {list.length === 0 ? <li>—</li> : null}
-                    {list.map((name) => (
-                      <li key={`${title}-${name}`}>{name}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-
-            {canEditPlayers ? (
-              <div className="space-y-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200">
-                <Field label="Jugador" htmlFor="player-name">
-                  <Input
-                    id="player-name"
-                    value={playerName}
-                    onChange={(event) => setPlayerName(event.target.value)}
-                    placeholder="Steve"
-                  />
-                </Field>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    disabled={busy || !playerName.trim()}
-                    onClick={() =>
-                      void runPlayerAction("op", { name: playerName.trim() })
-                    }
-                  >
-                    Op
-                  </Button>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-stone-600">
+                    {t("instance.onlineVia", { source: players.onlineSource })}
+                  </p>
                   <Button
                     size="sm"
                     variant="secondary"
-                    disabled={busy || !playerName.trim()}
-                    onClick={() =>
-                      void runPlayerAction("deop", { name: playerName.trim() })
-                    }
+                    onClick={() => void loadPlayers()}
+                    disabled={busy}
                   >
-                    Deop
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={busy || !playerName.trim()}
-                    onClick={() =>
-                      void runPlayerAction("whitelist/add", {
-                        name: playerName.trim()
-                      })
-                    }
-                  >
-                    WL +
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={busy || !playerName.trim()}
-                    onClick={() =>
-                      void runPlayerAction("whitelist/remove", {
-                        name: playerName.trim()
-                      })
-                    }
-                  >
-                    WL −
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={busy || !playerName.trim()}
-                    onClick={() =>
-                      void runPlayerAction("ban", { name: playerName.trim() })
-                    }
-                  >
-                    Ban
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={busy || !playerName.trim()}
-                    onClick={() =>
-                      void runPlayerAction("pardon", { name: playerName.trim() })
-                    }
-                  >
-                    Pardon
+                    <RefreshCw className="size-3.5" aria-hidden />
+                    {t("common.refresh")}
                   </Button>
                 </div>
-              </div>
-            ) : null}
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {(
+                    [
+                      [t("instance.playersOnline"), players.online],
+                      [t("instance.playersOps"), players.ops],
+                      [t("instance.playersWhitelist"), players.whitelist],
+                      [t("instance.playersBanned"), players.banned]
+                    ] as const
+                  ).map(([title, list]) => (
+                    <div
+                      key={title}
+                      className="rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200"
+                    >
+                      <h2 className="font-medium text-stone-900">{title}</h2>
+                      <ul className="mt-2 space-y-1 text-sm text-stone-600">
+                        {list.length === 0 ? (
+                          <li>{t("common.emDash")}</li>
+                        ) : null}
+                        {list.map((name) => (
+                          <li key={`${title}-${name}`}>{name}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+
+                {canEditPlayers ? (
+                  <div className="space-y-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200">
+                    <Field
+                      label={t("instance.playerLabel")}
+                      htmlFor="player-name"
+                    >
+                      <Input
+                        id="player-name"
+                        value={playerName}
+                        onChange={(event) => setPlayerName(event.target.value)}
+                        placeholder={t("instance.playerPlaceholder")}
+                      />
+                    </Field>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        disabled={busy || !playerName.trim()}
+                        onClick={() =>
+                          void runPlayerAction("op", {
+                            name: playerName.trim()
+                          })
+                        }
+                      >
+                        Op
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy || !playerName.trim()}
+                        onClick={() =>
+                          void runPlayerAction("deop", {
+                            name: playerName.trim()
+                          })
+                        }
+                      >
+                        Deop
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy || !playerName.trim()}
+                        onClick={() =>
+                          void runPlayerAction("whitelist/add", {
+                            name: playerName.trim()
+                          })
+                        }
+                      >
+                        WL +
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy || !playerName.trim()}
+                        onClick={() =>
+                          void runPlayerAction("whitelist/remove", {
+                            name: playerName.trim()
+                          })
+                        }
+                      >
+                        WL −
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        disabled={busy || !playerName.trim()}
+                        onClick={() =>
+                          void runPlayerAction("ban", {
+                            name: playerName.trim()
+                          })
+                        }
+                      >
+                        Ban
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy || !playerName.trim()}
+                        onClick={() =>
+                          void runPlayerAction("pardon", {
+                            name: playerName.trim()
+                          })
+                        }
+                      >
+                        Pardon
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
               </>
             ) : null}
           </section>
         ) : null}
 
         {tab === "properties" ? (
-          <section className="space-y-4" aria-label="Propiedades">
+          <section
+            className="space-y-4"
+            aria-label={t("instance.tabProperties")}
+          >
             <p className="text-sm text-stone-600">
-              Editor básico de `server.properties`. Muchos cambios requieren
-              reiniciar el servidor.
+              {t("instance.propertiesHelp")}
             </p>
-            <form onSubmit={(event) => void handleSaveProperties(event)} className="space-y-3">
+            <form
+              onSubmit={(event) => void handleSaveProperties(event)}
+              className="space-y-3"
+            >
               <textarea
                 aria-label="server.properties"
                 className="min-h-72 w-full rounded-2xl border border-stone-300 bg-white p-4 font-mono text-xs leading-5 text-stone-800 outline-none focus:ring-2 focus:ring-emerald-600/40"
@@ -580,15 +607,17 @@ export default function InstanceDetailPage() {
               />
               {canEditProps ? (
                 <Button type="submit" disabled={busy}>
-                  Guardar propiedades
+                  {t("instance.saveProperties")}
                 </Button>
               ) : (
-                <p className="text-sm text-stone-500">Sin permiso de edición.</p>
+                <p className="text-sm text-stone-500">
+                  {t("instance.noEditPermission")}
+                </p>
               )}
             </form>
             {Object.keys(properties).length === 0 ? (
               <p className="text-sm text-stone-500">
-                Aún no hay archivo (se crea al arrancar el mundo o al guardar).
+                {t("instance.noPropertiesYet")}
               </p>
             ) : null}
           </section>
@@ -603,11 +632,11 @@ export default function InstanceDetailPage() {
         ) : null}
 
         {tab === "config" ? (
-          <section className="space-y-4" aria-label="Ajustes de instancia">
-            <p className="text-sm text-stone-600">
-              Memoria, puerto, software y JVM. Los cambios se aplican recreando el
-              contenedor en el próximo arranque.
-            </p>
+          <section
+            className="space-y-4"
+            aria-label={t("instance.configSectionAria")}
+          >
+            <p className="text-sm text-stone-600">{t("instance.configHelp")}</p>
             {configNote ? (
               <p
                 className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-200"
@@ -620,7 +649,11 @@ export default function InstanceDetailPage() {
               onSubmit={(event) => void handleSaveConfig(event)}
               className="grid gap-4 rounded-2xl bg-white/85 p-5 ring-1 ring-stone-200 sm:grid-cols-2"
             >
-              <Field label="Nombre" htmlFor="cfg-name" className="sm:col-span-2">
+              <Field
+                label={t("common.name")}
+                htmlFor="cfg-name"
+                className="sm:col-span-2"
+              >
                 <Input
                   id="cfg-name"
                   value={configForm.name}
@@ -633,7 +666,7 @@ export default function InstanceDetailPage() {
                   }
                 />
               </Field>
-              <Field label="Software" htmlFor="cfg-software">
+              <Field label={t("common.software")} htmlFor="cfg-software">
                 <Select
                   id="cfg-software"
                   value={configForm.software}
@@ -662,7 +695,11 @@ export default function InstanceDetailPage() {
                   setConfigForm((current) => ({ ...current, version }))
                 }
               />
-              <Field label="Memoria" htmlFor="cfg-memory" hint="Ej. 2G">
+              <Field
+                label={t("common.memory")}
+                htmlFor="cfg-memory"
+                hint={t("instance.memoryHint")}
+              >
                 <Input
                   id="cfg-memory"
                   value={configForm.memory}
@@ -675,7 +712,7 @@ export default function InstanceDetailPage() {
                   }
                 />
               </Field>
-              <Field label="Puerto" htmlFor="cfg-port">
+              <Field label={t("common.port")} htmlFor="cfg-port">
                 <Input
                   id="cfg-port"
                   type="number"
@@ -692,10 +729,10 @@ export default function InstanceDetailPage() {
                 />
               </Field>
               <Field
-                label="JVM args"
+                label={t("instance.jvmArgs")}
                 htmlFor="cfg-jvm"
                 className="sm:col-span-2"
-                hint="Opcional · se pasa como JVM_OPTS a itzg"
+                hint={t("instance.jvmHint")}
               >
                 <Input
                   id="cfg-jvm"
@@ -713,12 +750,12 @@ export default function InstanceDetailPage() {
               {canEditProps ? (
                 <div className="sm:col-span-2">
                   <Button type="submit" disabled={busy}>
-                    Guardar ajustes
+                    {t("instance.saveConfig")}
                   </Button>
                 </div>
               ) : (
                 <p className="sm:col-span-2 text-sm text-stone-500">
-                  Sin permiso `instance.update`.
+                  {t("instance.noUpdatePermission")}
                 </p>
               )}
             </form>

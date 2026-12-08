@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/field"
+import { useI18n } from "@/i18n/locale-provider"
 import { apiFetch } from "@/lib/api"
 
 interface GameruleItem {
@@ -29,6 +30,7 @@ export function InstanceGamerulesPanel({
   canEdit,
   onError
 }: InstanceGamerulesPanelProps) {
+  const { t } = useI18n()
   const [rules, setRules] = useState<GameruleItem[]>([])
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
@@ -50,14 +52,12 @@ export function InstanceGamerulesPanel({
       setDrafts(next)
     } catch (err) {
       onError(
-        err instanceof Error
-          ? err.message
-          : "No se pudieron cargar los gamerules (¿servidor en marcha?)"
+        err instanceof Error ? err.message : t("gamerules.loadError")
       )
     } finally {
       setLoading(false)
     }
-  }, [instanceId, onError])
+  }, [instanceId, onError, t])
 
   useEffect(() => {
     void load()
@@ -85,7 +85,7 @@ export function InstanceGamerulesPanel({
       )
       setDrafts((current) => ({ ...current, [name]: result.value }))
     } catch (err) {
-      onError(err instanceof Error ? err.message : "No se pudo guardar")
+      onError(err instanceof Error ? err.message : t("gamerules.saveError"))
     } finally {
       setBusy(false)
     }
@@ -98,17 +98,15 @@ export function InstanceGamerulesPanel({
   if (loading) {
     return (
       <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
-        Consultando gamerules por RCON…
+        {t("gamerules.loading")}
       </p>
     )
   }
 
   return (
-    <section className="space-y-4" aria-label="Gamerules">
+    <section className="space-y-4" aria-label={t("gamerules.aria")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-stone-600">
-          Valores en vivo vía RCON. El servidor debe estar en marcha.
-        </p>
+        <p className="text-sm text-stone-600">{t("gamerules.help")}</p>
         <Button
           size="sm"
           variant="secondary"
@@ -116,13 +114,13 @@ export function InstanceGamerulesPanel({
           disabled={busy}
         >
           <RefreshCw className="size-3.5" aria-hidden />
-          Actualizar
+          {t("common.refresh")}
         </Button>
       </div>
 
       <Input
-        aria-label="Filtrar gamerules"
-        placeholder="Filtrar (keepInventory, mobGriefing…)"
+        aria-label={t("gamerules.filterAria")}
+        placeholder={t("gamerules.filterPlaceholder")}
         value={filter}
         onChange={(event) => setFilter(event.target.value)}
       />
@@ -130,7 +128,7 @@ export function InstanceGamerulesPanel({
       <ul className="space-y-2">
         {filtered.length === 0 ? (
           <li className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
-            Sin resultados.
+            {t("gamerules.empty")}
           </li>
         ) : null}
         {filtered.map((rule) => {
@@ -144,7 +142,7 @@ export function InstanceGamerulesPanel({
                 {rule.name}
               </code>
               <Input
-                aria-label={`Valor de ${rule.name}`}
+                aria-label={t("gamerules.valueAria", { name: rule.name })}
                 className="sm:max-w-40"
                 value={drafts[rule.name] ?? ""}
                 disabled={!canEdit || busy}
@@ -161,7 +159,7 @@ export function InstanceGamerulesPanel({
                   disabled={busy || !dirty}
                   onClick={() => void handleSave(rule.name)}
                 >
-                  Guardar
+                  {t("common.save")}
                 </Button>
               ) : null}
             </li>

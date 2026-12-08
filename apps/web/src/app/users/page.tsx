@@ -12,6 +12,7 @@ import {
 import { AppShell } from "@/components/app-shell"
 import { Button } from "@/components/ui/button"
 import { Field, Input, Select } from "@/components/ui/field"
+import { useI18n } from "@/i18n/locale-provider"
 import { ApiError, apiFetch } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { canManageUsers, canViewUsers } from "@/lib/permissions"
@@ -58,6 +59,7 @@ function emptyDraftGrants(): PermissionGrant[] {
 export default function UsersPage() {
   const router = useRouter()
   const { me, isLoading } = useAuth()
+  const { locale, t } = useI18n()
   const [users, setUsers] = useState<PanelUser[]>([])
   const [instances, setInstances] = useState<Instance[]>([])
   const [listError, setListError] = useState<string | null>(null)
@@ -106,12 +108,12 @@ export default function UsersPage() {
         return
       }
       setListError(
-        err instanceof Error ? err.message : "No se pudieron cargar los usuarios"
+        err instanceof Error ? err.message : t("users.loadError")
       )
     } finally {
       setIsLoadingList(false)
     }
-  }, [])
+  }, [t])
 
   const loadInstances = useCallback(async () => {
     try {
@@ -176,7 +178,7 @@ export default function UsersPage() {
 
   const handleAddGrant = () => {
     if (addScope === "instance" && !addInstanceId) {
-      setFormError("Elige una instancia para el permiso acotado")
+      setFormError(t("users.pickInstance"))
       return
     }
     const next: PermissionGrant = {
@@ -230,17 +232,14 @@ export default function UsersPage() {
             }
           })
         }
-        setFormSuccess("Usuario actualizado")
+        setFormSuccess(t("users.updated"))
       } else {
         const body: CreateUserBody = {
           email,
           password,
           name,
           rolePreset: mode === "preset" ? rolePreset : null,
-          permissions:
-            mode === "grants"
-              ? draftGrants
-              : undefined
+          permissions: mode === "grants" ? draftGrants : undefined
         }
         if (mode === "preset") {
           body.rolePreset = rolePreset
@@ -249,7 +248,9 @@ export default function UsersPage() {
           method: "POST",
           body
         })
-        setFormSuccess(`Usuario «${created.name || created.email}» creado`)
+        setFormSuccess(
+          t("users.created", { name: created.name || created.email })
+        )
       }
 
       resetForm()
@@ -257,7 +258,7 @@ export default function UsersPage() {
       await loadUsers()
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "No se pudo guardar el usuario"
+        err instanceof Error ? err.message : t("users.saveError")
       )
     } finally {
       setIsSaving(false)
@@ -265,13 +266,19 @@ export default function UsersPage() {
   }
 
   const handleDelete = async (user: PanelUser) => {
-    if (!window.confirm(`¿Eliminar a ${user.name || user.email}?`)) {
+    if (
+      !window.confirm(
+        t("users.confirmDelete", { name: user.name || user.email })
+      )
+    ) {
       return
     }
     setListError(null)
     try {
       await apiFetch(`/api/users/${user.id}`, { method: "DELETE" })
-      setFormSuccess(`Usuario «${user.name || user.email}» eliminado`)
+      setFormSuccess(
+        t("users.deleted", { name: user.name || user.email })
+      )
       if (editingId === user.id) {
         resetForm()
         setShowForm(false)
@@ -279,7 +286,7 @@ export default function UsersPage() {
       await loadUsers()
     } catch (err) {
       setListError(
-        err instanceof Error ? err.message : "No se pudo eliminar el usuario"
+        err instanceof Error ? err.message : t("users.deleteError")
       )
     }
   }
@@ -289,16 +296,15 @@ export default function UsersPage() {
   }
 
   return (
-    <AppShell
-      title="Usuarios"
-      description="Invita a la familia o amigos y decide qué pueden hacer, también por servidor."
-    >
+    <AppShell title={t("users.title")} description={t("users.description")}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-stone-600">
             {users.length === 0
-              ? "Sin usuarios listados"
-              : `${users.length} usuario${users.length === 1 ? "" : "s"}`}
+              ? t("users.emptyCount")
+              : users.length === 1
+                ? t("users.countOne", { count: users.length })
+                : t("users.countMany", { count: users.length })}
           </p>
 
           {canManage ? (
@@ -315,7 +321,9 @@ export default function UsersPage() {
               aria-expanded={showForm}
               aria-controls="user-form"
             >
-              {showForm && !editingId ? "Cerrar formulario" : "Crear usuario"}
+              {showForm && !editingId
+                ? t("common.closeForm")
+                : t("users.create")}
             </Button>
           ) : null}
         </div>
@@ -343,24 +351,24 @@ export default function UsersPage() {
             id="user-form"
             onSubmit={(event) => void handleSubmit(event)}
             className="space-y-4 rounded-2xl bg-white/80 p-5 ring-1 ring-stone-200"
-            aria-label={editingId ? "Editar usuario" : "Crear usuario"}
+            aria-label={editingId ? t("users.editAria") : t("users.createAria")}
           >
             <h2 className="font-[family-name:var(--font-display)] text-xl text-stone-900">
-              {editingId ? "Editar usuario" : "Nuevo usuario"}
+              {editingId ? t("users.editTitle") : t("users.newTitle")}
             </h2>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Nombre" htmlFor="user-name">
+              <Field label={t("common.name")} htmlFor="user-name">
                 <Input
                   id="user-name"
                   required
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Amigo"
+                  placeholder={t("users.namePlaceholder")}
                 />
               </Field>
 
-              <Field label="Email" htmlFor="user-email">
+              <Field label={t("common.email")} htmlFor="user-email">
                 <Input
                   id="user-email"
                   type="email"
@@ -368,14 +376,18 @@ export default function UsersPage() {
                   disabled={Boolean(editingId)}
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="amigo@casa.local"
+                  placeholder={t("users.emailPlaceholder")}
                 />
               </Field>
 
               <Field
-                label={editingId ? "Nueva contraseña (opcional)" : "Contraseña"}
+                label={
+                  editingId
+                    ? t("users.newPasswordOptional")
+                    : t("common.password")
+                }
                 htmlFor="user-password"
-                hint="Mínimo 8 caracteres"
+                hint={t("users.passwordHint")}
                 className="sm:col-span-2"
               >
                 <Input
@@ -391,7 +403,7 @@ export default function UsersPage() {
 
             <fieldset className="space-y-3">
               <legend className="text-sm font-medium text-stone-700">
-                Cómo asignar permisos
+                {t("users.assignHow")}
               </legend>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -401,7 +413,7 @@ export default function UsersPage() {
                   onClick={() => setMode("preset")}
                   aria-pressed={mode === "preset"}
                 >
-                  Preset de rol
+                  {t("users.presetRole")}
                 </Button>
                 <Button
                   type="button"
@@ -410,13 +422,13 @@ export default function UsersPage() {
                   onClick={() => setMode("grants")}
                   aria-pressed={mode === "grants"}
                 >
-                  Grants (global / por instancia)
+                  {t("users.grantsMode")}
                 </Button>
               </div>
             </fieldset>
 
             {mode === "preset" ? (
-              <Field label="Preset" htmlFor="user-preset">
+              <Field label={t("users.preset")} htmlFor="user-preset">
                 <Select
                   id="user-preset"
                   value={rolePreset}
@@ -442,7 +454,11 @@ export default function UsersPage() {
             ) : (
               <div className="space-y-4">
                 <div className="grid gap-3 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200 sm:grid-cols-4">
-                  <Field label="Permiso" htmlFor="add-perm" className="sm:col-span-2">
+                  <Field
+                    label={t("users.permission")}
+                    htmlFor="add-perm"
+                    className="sm:col-span-2"
+                  >
                     <Select
                       id="add-perm"
                       value={addPermission}
@@ -460,7 +476,7 @@ export default function UsersPage() {
                       ))}
                     </Select>
                   </Field>
-                  <Field label="Ámbito" htmlFor="add-scope">
+                  <Field label={t("users.scope")} htmlFor="add-scope">
                     <Select
                       id="add-scope"
                       value={addScope}
@@ -475,19 +491,21 @@ export default function UsersPage() {
                         }
                       }}
                     >
-                      <option value="global">Global</option>
-                      <option value="instance">Por instancia</option>
+                      <option value="global">{t("users.scopeGlobal")}</option>
+                      <option value="instance">
+                        {t("users.scopeInstance")}
+                      </option>
                     </Select>
                   </Field>
                   {addScope === "instance" ? (
-                    <Field label="Instancia" htmlFor="add-instance">
+                    <Field label={t("users.instance")} htmlFor="add-instance">
                       <Select
                         id="add-instance"
                         value={addInstanceId}
                         onChange={(event) => setAddInstanceId(event.target.value)}
                       >
                         {instances.length === 0 ? (
-                          <option value="">Sin instancias</option>
+                          <option value="">{t("users.noInstances")}</option>
                         ) : null}
                         {instances.map((instance) => (
                           <option key={instance.id} value={instance.id}>
@@ -499,14 +517,14 @@ export default function UsersPage() {
                   ) : (
                     <div className="flex items-end">
                       <Button type="button" onClick={handleAddGrant}>
-                        Añadir
+                        {t("users.add")}
                       </Button>
                     </div>
                   )}
                   {addScope === "instance" ? (
                     <div className="flex items-end sm:col-span-4">
                       <Button type="button" onClick={handleAddGrant}>
-                        Añadir grant
+                        {t("users.addGrant")}
                       </Button>
                     </div>
                   ) : null}
@@ -514,7 +532,9 @@ export default function UsersPage() {
 
                 <ul className="space-y-2">
                   {draftGrants.length === 0 ? (
-                    <li className="text-sm text-stone-500">Sin grants todavía.</li>
+                    <li className="text-sm text-stone-500">
+                      {t("users.noGrants")}
+                    </li>
                   ) : null}
                   {draftGrants.map((grant) => (
                     <li
@@ -528,10 +548,12 @@ export default function UsersPage() {
                           ·{" "}
                           {grant.scopeType === "global"
                             ? "global"
-                            : `instancia ${
-                                instanceNameById.get(grant.instanceId ?? "") ??
-                                grant.instanceId
-                              }`}
+                            : t("users.scopeInstanceLabel", {
+                                name:
+                                  instanceNameById.get(grant.instanceId ?? "") ??
+                                  grant.instanceId ??
+                                  ""
+                              })}
                         </span>
                       </span>
                       <Button
@@ -540,7 +562,7 @@ export default function UsersPage() {
                         variant="danger"
                         onClick={() => handleRemoveGrant(grant)}
                       >
-                        Quitar
+                        {t("common.remove")}
                       </Button>
                     </li>
                   ))}
@@ -550,8 +572,13 @@ export default function UsersPage() {
 
             <p className="text-xs text-stone-500">
               {mode === "preset"
-                ? `Preset ${PRESET_LABELS[rolePreset]} · ${ROLE_PRESET_PERMISSIONS[rolePreset].length} permisos globales`
-                : `${draftGrants.length} grant${draftGrants.length === 1 ? "" : "s"} (incluye scope por instancia)`}
+                ? t("users.presetSummary", {
+                    preset: PRESET_LABELS[rolePreset],
+                    count: ROLE_PRESET_PERMISSIONS[rolePreset].length
+                  })
+                : draftGrants.length === 1
+                  ? t("users.grantsSummaryOne", { count: draftGrants.length })
+                  : t("users.grantsSummaryMany", { count: draftGrants.length })}
             </p>
 
             {formError ? (
@@ -566,10 +593,10 @@ export default function UsersPage() {
             <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={isSaving}>
                 {isSaving
-                  ? "Guardando…"
+                  ? t("common.saving")
                   : editingId
-                    ? "Guardar cambios"
-                    : "Crear usuario"}
+                    ? t("users.saveChanges")
+                    : t("users.create")}
               </Button>
               {editingId ? (
                 <Button
@@ -580,24 +607,24 @@ export default function UsersPage() {
                     setShowForm(false)
                   }}
                 >
-                  Cancelar
+                  {t("common.cancel")}
                 </Button>
               ) : null}
             </div>
           </form>
         ) : null}
 
-        <section aria-label="Lista de usuarios" className="space-y-3">
+        <section aria-label={t("users.listAria")} className="space-y-3">
           {isLoadingList ? (
             <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
-              Cargando usuarios…
+              {t("users.loading")}
             </p>
           ) : null}
 
           {!isLoadingList && users.length === 0 ? (
             <div className="rounded-2xl bg-white/70 px-5 py-10 text-center ring-1 ring-stone-200">
               <p className="font-[family-name:var(--font-display)] text-xl text-stone-800">
-                No hay usuarios que mostrar
+                {t("users.emptyTitle")}
               </p>
             </div>
           ) : null}
@@ -607,6 +634,7 @@ export default function UsersPage() {
               const scoped = (user.permissions ?? []).filter(
                 (grant) => grant.scopeType === "instance"
               )
+              const permCount = (user.permissions ?? []).length
               return (
                 <li
                   key={user.id}
@@ -622,17 +650,24 @@ export default function UsersPage() {
                     <span className="inline-flex w-fit rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">
                       {user.rolePreset
                         ? PRESET_LABELS[user.rolePreset]
-                        : "Custom"}
+                        : t("common.custom")}
                     </span>
                   </div>
                   <p className="mt-3 text-xs text-stone-500">
-                    {(user.permissions ?? []).length} permiso
-                    {(user.permissions ?? []).length === 1 ? "" : "s"} efectivos
+                    {permCount === 1
+                      ? t("users.permissionsOne", { count: permCount })
+                      : t("users.permissionsMany", { count: permCount })}
                     {scoped.length > 0
-                      ? ` · ${scoped.length} acotado${scoped.length === 1 ? "" : "s"} a instancia`
+                      ? scoped.length === 1
+                        ? t("users.scopedOne", { count: scoped.length })
+                        : t("users.scopedMany", { count: scoped.length })
                       : ""}
                     {user.createdAt
-                      ? ` · desde ${new Date(user.createdAt).toLocaleDateString("es")}`
+                      ? t("users.since", {
+                          date: new Date(user.createdAt).toLocaleDateString(
+                            locale
+                          )
+                        })
                       : ""}
                   </p>
                   {scoped.length > 0 ? (
@@ -645,7 +680,9 @@ export default function UsersPage() {
                         </li>
                       ))}
                       {scoped.length > 6 ? (
-                        <li>…y {scoped.length - 6} más</li>
+                        <li>
+                          {t("users.andMore", { count: scoped.length - 6 })}
+                        </li>
                       ) : null}
                     </ul>
                   ) : null}
@@ -656,14 +693,14 @@ export default function UsersPage() {
                         variant="secondary"
                         onClick={() => handleStartEdit(user)}
                       >
-                        Editar permisos
+                        {t("users.editPermissions")}
                       </Button>
                       <Button
                         size="sm"
                         variant="danger"
                         onClick={() => void handleDelete(user)}
                       >
-                        Eliminar
+                        {t("common.delete")}
                       </Button>
                     </div>
                   ) : null}

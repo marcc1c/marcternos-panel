@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/status-badge"
 import { VersionSelect } from "@/components/version-select"
 import { Button } from "@/components/ui/button"
 import { Field, Input, Select } from "@/components/ui/field"
+import { useI18n } from "@/i18n/locale-provider"
 import { ApiError, apiFetch } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import {
@@ -35,6 +36,7 @@ const EMPTY_FORM: CreateInstanceBody = {
 
 export default function ServersPage() {
   const { me, isLoading } = useAuth()
+  const { t } = useI18n()
   const [instances, setInstances] = useState<Instance[]>([])
   const [listError, setListError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -63,14 +65,12 @@ export default function ServersPage() {
       }
 
       setListError(
-        err instanceof Error
-          ? err.message
-          : "No se pudieron cargar los servidores"
+        err instanceof Error ? err.message : t("servers.loadError")
       )
     } finally {
       setIsLoadingList(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     if (!isLoading && me) {
@@ -96,11 +96,11 @@ export default function ServersPage() {
       setInstances((current) => [created, ...current])
       setForm(EMPTY_FORM)
       setShowForm(false)
-      setFormSuccess(`Servidor «${created.name}» creado`)
+      setFormSuccess(t("servers.created", { name: created.name }))
       await loadInstances()
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "No se pudo crear el servidor"
+        err instanceof Error ? err.message : t("servers.createError")
       )
     } finally {
       setIsCreating(false)
@@ -122,7 +122,7 @@ export default function ServersPage() {
       await loadInstances()
     } catch (err) {
       setListError(
-        err instanceof Error ? err.message : "No se pudo arrancar el servidor"
+        err instanceof Error ? err.message : t("servers.startError")
       )
     } finally {
       setBusyId(null)
@@ -144,7 +144,7 @@ export default function ServersPage() {
       await loadInstances()
     } catch (err) {
       setListError(
-        err instanceof Error ? err.message : "No se pudo parar el servidor"
+        err instanceof Error ? err.message : t("servers.stopError")
       )
     } finally {
       setBusyId(null)
@@ -169,14 +169,14 @@ export default function ServersPage() {
       )
       setFormSuccess(
         wipeData
-          ? `Servidor «${deleteTarget.name}» eliminado (datos borrados)`
-          : `Servidor «${deleteTarget.name}» eliminado (datos conservados)`
+          ? t("servers.deletedWiped", { name: deleteTarget.name })
+          : t("servers.deletedKept", { name: deleteTarget.name })
       )
       setDeleteTarget(null)
       setWipeData(false)
     } catch (err) {
       setListError(
-        err instanceof Error ? err.message : "No se pudo eliminar el servidor"
+        err instanceof Error ? err.message : t("servers.deleteError")
       )
     } finally {
       setIsDeleting(false)
@@ -184,16 +184,15 @@ export default function ServersPage() {
   }
 
   return (
-    <AppShell
-      title="Servidores"
-      description="Lista tus mundos, créalos y arranca o para según tus permisos."
-    >
+    <AppShell title={t("servers.title")} description={t("servers.description")}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-stone-600">
             {instances.length === 0
-              ? "Todavía no hay instancias"
-              : `${instances.length} instancia${instances.length === 1 ? "" : "s"}`}
+              ? t("servers.emptyCount")
+              : instances.length === 1
+                ? t("servers.countOne", { count: instances.length })
+                : t("servers.countMany", { count: instances.length })}
           </p>
 
           {canCreate ? (
@@ -204,7 +203,7 @@ export default function ServersPage() {
               aria-controls="create-instance-form"
             >
               <Plus className="size-4" aria-hidden />
-              {showForm ? "Cerrar formulario" : "Crear servidor"}
+              {showForm ? t("common.closeForm") : t("servers.create")}
             </Button>
           ) : null}
         </div>
@@ -232,9 +231,13 @@ export default function ServersPage() {
             id="create-instance-form"
             onSubmit={(event) => void handleCreate(event)}
             className="grid gap-4 rounded-2xl bg-white/80 p-5 ring-1 ring-stone-200 sm:grid-cols-2"
-            aria-label="Crear servidor"
+            aria-label={t("servers.createFormAria")}
           >
-            <Field label="Nombre" htmlFor="instance-name" className="sm:col-span-2">
+            <Field
+              label={t("servers.formName")}
+              htmlFor="instance-name"
+              className="sm:col-span-2"
+            >
               <Input
                 id="instance-name"
                 required
@@ -242,11 +245,11 @@ export default function ServersPage() {
                 onChange={(event) =>
                   setForm((current) => ({ ...current, name: event.target.value }))
                 }
-                placeholder="Survival en casa"
+                placeholder={t("servers.formNamePlaceholder")}
               />
             </Field>
 
-            <Field label="Software" htmlFor="instance-software">
+            <Field label={t("common.software")} htmlFor="instance-software">
               <Select
                 id="instance-software"
                 value={form.software}
@@ -274,7 +277,11 @@ export default function ServersPage() {
               }
             />
 
-            <Field label="Memoria" htmlFor="instance-memory" hint="Ej. 2G">
+            <Field
+              label={t("common.memory")}
+              htmlFor="instance-memory"
+              hint={t("servers.formMemoryHint")}
+            >
               <Input
                 id="instance-memory"
                 required
@@ -288,7 +295,7 @@ export default function ServersPage() {
               />
             </Field>
 
-            <Field label="Puerto" htmlFor="instance-port">
+            <Field label={t("common.port")} htmlFor="instance-port">
               <Input
                 id="instance-port"
                 type="number"
@@ -316,28 +323,30 @@ export default function ServersPage() {
 
             <div className="sm:col-span-2">
               <Button type="submit" disabled={isCreating}>
-                {isCreating ? "Creando…" : "Crear instancia"}
+                {isCreating
+                  ? t("servers.creating")
+                  : t("servers.createInstance")}
               </Button>
             </div>
           </form>
         ) : null}
 
-        <section aria-label="Lista de servidores" className="space-y-3">
+        <section aria-label={t("servers.listAria")} className="space-y-3">
           {isLoadingList ? (
             <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
-              Cargando servidores…
+              {t("servers.loading")}
             </p>
           ) : null}
 
           {!isLoadingList && instances.length === 0 ? (
             <div className="rounded-2xl bg-white/70 px-5 py-10 text-center ring-1 ring-stone-200">
               <p className="font-[family-name:var(--font-display)] text-xl text-stone-800">
-                Ningún mundo todavía
+                {t("servers.emptyTitle")}
               </p>
               <p className="mt-2 text-sm text-stone-600">
                 {canCreate
-                  ? "Crea el primero con el botón de arriba."
-                  : "Cuando alguien con permiso cree uno, aparecerá aquí."}
+                  ? t("servers.emptyCanCreate")
+                  : t("servers.emptyNoPermission")}
               </p>
             </div>
           ) : null}
@@ -376,14 +385,14 @@ export default function ServersPage() {
                     <p className="text-sm text-stone-600">
                       {INSTANCE_SOFTWARE_LABELS[instance.software] ??
                         instance.software}{" "}
-                      · {instance.version} · {instance.memory} · puerto{" "}
-                      {instance.mcPort}
+                      · {instance.version} · {instance.memory} ·{" "}
+                      {t("servers.metaPort", { port: instance.mcPort })}
                     </p>
                     <Link
                       href={`/servers/${instance.id}`}
                       className="inline-block text-sm font-medium text-emerald-800 hover:underline"
                     >
-                      Abrir consola y jugadores
+                      {t("servers.openDetail")}
                     </Link>
                   </div>
 
@@ -393,10 +402,12 @@ export default function ServersPage() {
                         size="sm"
                         onClick={() => void handleStart(instance)}
                         disabled={isBusy}
-                        aria-label={`Arrancar ${instance.name}`}
+                        aria-label={t("servers.startAria", {
+                          name: instance.name
+                        })}
                       >
                         <Play className="size-3.5" aria-hidden />
-                        {isBusy ? "…" : "Start"}
+                        {isBusy ? "…" : t("servers.start")}
                       </Button>
                     ) : null}
 
@@ -406,10 +417,12 @@ export default function ServersPage() {
                         variant="secondary"
                         onClick={() => void handleStop(instance)}
                         disabled={isBusy}
-                        aria-label={`Parar ${instance.name}`}
+                        aria-label={t("servers.stopAria", {
+                          name: instance.name
+                        })}
                       >
                         <Square className="size-3.5" aria-hidden />
-                        {isBusy ? "…" : "Stop"}
+                        {isBusy ? "…" : t("servers.stop")}
                       </Button>
                     ) : null}
 
@@ -422,10 +435,12 @@ export default function ServersPage() {
                           setDeleteTarget(instance)
                         }}
                         disabled={isBusy}
-                        aria-label={`Eliminar ${instance.name}`}
+                        aria-label={t("servers.deleteAria", {
+                          name: instance.name
+                        })}
                       >
                         <Trash2 className="size-3.5" aria-hidden />
-                        Eliminar
+                        {t("common.delete")}
                       </Button>
                     ) : null}
                   </div>
@@ -447,12 +462,9 @@ export default function ServersPage() {
                 id="delete-instance-title"
                 className="font-[family-name:var(--font-display)] text-xl text-stone-900"
               >
-                Eliminar «{deleteTarget.name}»
+                {t("servers.deleteTitle", { name: deleteTarget.name })}
               </h2>
-              <p className="text-sm text-stone-600">
-                Se detendrá el contenedor y se quitará del panel. Puedes conservar
-                o borrar los archivos del mundo.
-              </p>
+              <p className="text-sm text-stone-600">{t("servers.deleteBody")}</p>
               <label className="flex items-start gap-3 text-sm text-stone-700">
                 <input
                   type="checkbox"
@@ -460,10 +472,7 @@ export default function ServersPage() {
                   checked={wipeData}
                   onChange={(event) => setWipeData(event.target.checked)}
                 />
-                <span>
-                  Borrar también los datos en disco (`wipe=true`). Esta acción no
-                  se puede deshacer.
-                </span>
+                <span>{t("servers.deleteWipe")}</span>
               </label>
               <div className="flex flex-wrap justify-end gap-2">
                 <Button
@@ -474,15 +483,17 @@ export default function ServersPage() {
                   }}
                   disabled={isDeleting}
                 >
-                  Cancelar
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   variant="danger"
                   onClick={() => void handleDelete()}
                   disabled={isDeleting}
-                  aria-label={`Confirmar eliminación de ${deleteTarget.name}`}
+                  aria-label={t("servers.confirmDeleteAria", {
+                    name: deleteTarget.name
+                  })}
                 >
-                  {isDeleting ? "Eliminando…" : "Eliminar"}
+                  {isDeleting ? t("common.deleting") : t("common.delete")}
                 </Button>
               </div>
             </div>

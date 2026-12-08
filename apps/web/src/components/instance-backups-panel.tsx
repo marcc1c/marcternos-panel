@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react"
 import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field, Input } from "@/components/ui/field"
+import { useI18n } from "@/i18n/locale-provider"
 import { apiFetch, getApiBaseUrl } from "@/lib/api"
 import type {
   BackupItem,
@@ -31,6 +32,7 @@ export function InstanceBackupsPanel({
   onError,
   onInstanceChanged
 }: InstanceBackupsPanelProps) {
+  const { locale, t } = useI18n()
   const [bucket, setBucket] = useState<Bucket>("normal")
   const [data, setData] = useState<BackupsResponse | null>(null)
   const [info, setInfo] = useState<string | null>(null)
@@ -58,10 +60,10 @@ export function InstanceBackupsPanel({
       }
     } catch (err) {
       onError(
-        err instanceof Error ? err.message : "No se pudieron cargar los backups"
+        err instanceof Error ? err.message : t("backups.loadError")
       )
     }
-  }, [instanceId, onError])
+  }, [instanceId, onError, t])
 
   useEffect(() => {
     void loadBackups()
@@ -74,17 +76,14 @@ export function InstanceBackupsPanel({
     return bucket === "normal" ? data.normal.backups : data.preRestore.backups
   }, [bucket, data])
 
-  const activeTotal = bucket === "normal"
-    ? data?.normal.totalSizeBytes ?? 0
-    : data?.preRestore.totalSizeBytes ?? 0
+  const activeTotal =
+    bucket === "normal"
+      ? (data?.normal.totalSizeBytes ?? 0)
+      : (data?.preRestore.totalSizeBytes ?? 0)
 
   const handleCreate = (event: FormEvent) => {
     event.preventDefault()
-    if (
-      !window.confirm(
-        "Se va a PARAR el servidor para crear un backup consistente. ¿Continuar?"
-      )
-    ) {
+    if (!window.confirm(t("backups.createConfirm"))) {
       return
     }
     void (async () => {
@@ -106,13 +105,13 @@ export function InstanceBackupsPanel({
         setDescription("")
         setInfo(
           created.message ??
-            `Backup creado (${formatBytes(created.sizeBytes)})`
+            t("backups.created", { size: formatBytes(created.sizeBytes) })
         )
         await onInstanceChanged()
         await loadBackups()
       } catch (err) {
         onError(
-          err instanceof Error ? err.message : "No se pudo crear el backup"
+          err instanceof Error ? err.message : t("backups.createError")
         )
       } finally {
         setBusy(false)
@@ -139,12 +138,10 @@ export function InstanceBackupsPanel({
           }
         )
         setSettingsForm(result.settings)
-        setInfo("Ajustes de backups guardados")
+        setInfo(t("backups.settingsSaved"))
       } catch (err) {
         onError(
-          err instanceof Error
-            ? err.message
-            : "No se pudieron guardar los ajustes"
+          err instanceof Error ? err.message : t("backups.settingsError")
         )
       } finally {
         setBusy(false)
@@ -152,16 +149,29 @@ export function InstanceBackupsPanel({
     })()
   }
 
+  const kindLabel = (kind: BackupItem["kind"]) => {
+    if (kind === "scheduled") {
+      return t("backups.kindScheduled")
+    }
+    if (kind === "pre_restore") {
+      return t("backups.kindPreRestore")
+    }
+    return t("backups.kindManual")
+  }
+
   return (
-    <section className="space-y-4" aria-label="Backups">
+    <section className="space-y-4" aria-label={t("backups.aria")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-1 text-sm text-stone-600">
           <p>
-            Crear backup <strong className="font-medium text-stone-800">para el servidor</strong>.
-            Restaurar guarda antes una copia en “Antes de restaurar” y luego aplica el zip.
+            {t("backups.introBefore")}{" "}
+            <strong className="font-medium text-stone-800">
+              {t("backups.introStrong")}
+            </strong>
+            {t("backups.introAfter")}
           </p>
           <p>
-            Total carpeta:{" "}
+            {t("backups.totalFolder")}{" "}
             <strong className="font-medium text-stone-800">
               {formatBytes(data?.totalSizeBytes ?? 0)}
             </strong>
@@ -174,18 +184,25 @@ export function InstanceBackupsPanel({
           disabled={busy}
         >
           <RefreshCw className="size-3.5" aria-hidden />
-          Actualizar
+          {t("common.refresh")}
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tipo de backups">
+      <div
+        className="flex flex-wrap gap-2"
+        role="tablist"
+        aria-label={t("backups.typeAria")}
+      >
         <Button
           size="sm"
           variant={bucket === "normal" ? "primary" : "secondary"}
           aria-selected={bucket === "normal"}
           onClick={() => setBucket("normal")}
         >
-          Normales ({data?.normal.count ?? 0}) · {formatBytes(data?.normal.totalSizeBytes ?? 0)}
+          {t("backups.normals", {
+            count: data?.normal.count ?? 0,
+            size: formatBytes(data?.normal.totalSizeBytes ?? 0)
+          })}
         </Button>
         <Button
           size="sm"
@@ -193,8 +210,10 @@ export function InstanceBackupsPanel({
           aria-selected={bucket === "pre_restore"}
           onClick={() => setBucket("pre_restore")}
         >
-          Antes de restaurar ({data?.preRestore.count ?? 0}) ·{" "}
-          {formatBytes(data?.preRestore.totalSizeBytes ?? 0)}
+          {t("backups.preRestore", {
+            count: data?.preRestore.count ?? 0,
+            size: formatBytes(data?.preRestore.totalSizeBytes ?? 0)
+          })}
         </Button>
       </div>
 
@@ -212,7 +231,9 @@ export function InstanceBackupsPanel({
           className="space-y-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200"
           onSubmit={handleSaveSettings}
         >
-          <p className="text-sm font-medium text-stone-900">Automáticos y retención</p>
+          <p className="text-sm font-medium text-stone-900">
+            {t("backups.autoTitle")}
+          </p>
           <label className="flex items-center gap-2 text-sm text-stone-700">
             <input
               type="checkbox"
@@ -224,10 +245,10 @@ export function InstanceBackupsPanel({
                 }))
               }
             />
-            Activar backups automáticos (para el server)
+            {t("backups.autoEnable")}
           </label>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Cada (horas)" htmlFor="bk-interval">
+            <Field label={t("backups.intervalHours")} htmlFor="bk-interval">
               <Input
                 id="bk-interval"
                 type="number"
@@ -242,7 +263,7 @@ export function InstanceBackupsPanel({
                 }
               />
             </Field>
-            <Field label="Guardar normales" htmlFor="bk-retain-normal">
+            <Field label={t("backups.retainNormal")} htmlFor="bk-retain-normal">
               <Input
                 id="bk-retain-normal"
                 type="number"
@@ -257,7 +278,10 @@ export function InstanceBackupsPanel({
                 }
               />
             </Field>
-            <Field label="Guardar pre-restore" htmlFor="bk-retain-pre">
+            <Field
+              label={t("backups.retainPreRestore")}
+              htmlFor="bk-retain-pre"
+            >
               <Input
                 id="bk-retain-pre"
                 type="number"
@@ -275,11 +299,13 @@ export function InstanceBackupsPanel({
           </div>
           {settingsForm.lastAutoAt ? (
             <p className="text-xs text-stone-500">
-              Último automático: {new Date(settingsForm.lastAutoAt).toLocaleString()}
+              {t("backups.lastAuto", {
+                date: new Date(settingsForm.lastAutoAt).toLocaleString(locale)
+              })}
             </p>
           ) : null}
           <Button type="submit" size="sm" disabled={busy}>
-            Guardar ajustes
+            {t("backups.saveSettings")}
           </Button>
         </form>
       ) : null}
@@ -290,33 +316,35 @@ export function InstanceBackupsPanel({
           onSubmit={handleCreate}
         >
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Nombre" htmlFor="backup-title">
+            <Field label={t("common.name")} htmlFor="backup-title">
               <Input
                 id="backup-title"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="Snapshot limpio"
+                placeholder={t("backups.titlePlaceholder")}
               />
             </Field>
-            <Field label="Descripción" htmlFor="backup-description">
+            <Field label={t("common.description")} htmlFor="backup-description">
               <Input
                 id="backup-description"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="Antes de actualizar mods"
+                placeholder={t("backups.descriptionPlaceholder")}
               />
             </Field>
           </div>
           <Button type="submit" disabled={busy}>
-            Crear backup (para el server)
+            {t("backups.create")}
           </Button>
         </form>
       ) : null}
 
       <p className="text-sm text-stone-600">
-        Vista actual:{" "}
+        {t("backups.viewCurrent")}{" "}
         <strong className="font-medium text-stone-800">
-          {bucket === "normal" ? "Normales (manual + auto)" : "Antes de restaurar"}
+          {bucket === "normal"
+            ? t("backups.viewNormal")
+            : t("backups.viewPreRestore")}
         </strong>{" "}
         · {activeList.length} · {formatBytes(activeTotal)}
       </p>
@@ -325,8 +353,8 @@ export function InstanceBackupsPanel({
         {activeList.length === 0 ? (
           <li className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
             {bucket === "normal"
-              ? "Todavía no hay backups normales."
-              : "Todavía no hay backups de “antes de restaurar”."}
+              ? t("backups.emptyNormal")
+              : t("backups.emptyPreRestore")}
           </li>
         ) : null}
         {activeList.map((backup) => (
@@ -343,11 +371,11 @@ export function InstanceBackupsPanel({
                   {kindLabel(backup.kind)}
                 </p>
                 <p>
-                  Peso:{" "}
+                  {t("backups.weight")}{" "}
                   <strong className="font-medium text-stone-900">
                     {formatBytes(backup.sizeBytes)}
                   </strong>{" "}
-                  · {new Date(backup.createdAt).toLocaleString()}
+                  · {new Date(backup.createdAt).toLocaleString(locale)}
                   {backup.createdByEmail ? ` · ${backup.createdByEmail}` : ""}
                 </p>
                 {backup.description ? (
@@ -360,7 +388,7 @@ export function InstanceBackupsPanel({
                   className="inline-flex items-center justify-center rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 ring-1 ring-stone-300 hover:bg-stone-50"
                   href={`${getApiBaseUrl()}/api/instances/${instanceId}/backups/${backup.id}/download`}
                 >
-                  Descargar zip
+                  {t("backups.downloadZip")}
                 </a>
                 {canEdit ? (
                   <>
@@ -374,18 +402,14 @@ export function InstanceBackupsPanel({
                         setEditDescription(backup.description || "")
                       }}
                     >
-                      Renombrar
+                      {t("backups.rename")}
                     </Button>
                     <Button
                       size="sm"
                       variant="secondary"
                       disabled={busy}
                       onClick={() => {
-                        if (
-                          !window.confirm(
-                            "¿Restaurar este backup?\n\n1) Se para el servidor\n2) Se guarda una copia en “Antes de restaurar”\n3) Se aplica este backup\n4) Se vuelve a arrancar"
-                          )
-                        ) {
+                        if (!window.confirm(t("backups.restoreConfirm"))) {
                           return
                         }
                         void (async () => {
@@ -400,10 +424,7 @@ export function InstanceBackupsPanel({
                                 body: { startAfter: true }
                               }
                             )
-                            setInfo(
-                              result.message ??
-                                "Restaurado (con copia previa) y arrancado"
-                            )
+                            setInfo(result.message ?? t("backups.restored"))
                             setBucket("pre_restore")
                             await onInstanceChanged()
                             await loadBackups()
@@ -411,7 +432,7 @@ export function InstanceBackupsPanel({
                             onError(
                               err instanceof Error
                                 ? err.message
-                                : "Restore fallido"
+                                : t("backups.restoreError")
                             )
                           } finally {
                             setBusy(false)
@@ -419,14 +440,14 @@ export function InstanceBackupsPanel({
                         })()
                       }}
                     >
-                      Restaurar y arrancar
+                      {t("backups.restore")}
                     </Button>
                     <Button
                       size="sm"
                       variant="danger"
                       disabled={busy}
                       onClick={() => {
-                        if (!window.confirm("¿Borrar este backup?")) {
+                        if (!window.confirm(t("backups.deleteConfirm"))) {
                           return
                         }
                         void (async () => {
@@ -441,7 +462,7 @@ export function InstanceBackupsPanel({
                             onError(
                               err instanceof Error
                                 ? err.message
-                                : "No se pudo borrar"
+                                : t("backups.deleteError")
                             )
                           } finally {
                             setBusy(false)
@@ -449,7 +470,7 @@ export function InstanceBackupsPanel({
                         })()
                       }}
                     >
-                      Borrar
+                      {t("files.delete")}
                     </Button>
                   </>
                 ) : null}
@@ -478,13 +499,13 @@ export function InstanceBackupsPanel({
                         }
                       )
                       setEditingId(null)
-                      setInfo("Backup actualizado")
+                      setInfo(t("backups.updated"))
                       await loadBackups()
                     } catch (err) {
                       onError(
                         err instanceof Error
                           ? err.message
-                          : "No se pudo actualizar"
+                          : t("backups.updateError")
                       )
                     } finally {
                       setBusy(false)
@@ -492,14 +513,17 @@ export function InstanceBackupsPanel({
                   })()
                 }}
               >
-                <Field label="Nombre" htmlFor={`edit-title-${backup.id}`}>
+                <Field label={t("common.name")} htmlFor={`edit-title-${backup.id}`}>
                   <Input
                     id={`edit-title-${backup.id}`}
                     value={editTitle}
                     onChange={(event) => setEditTitle(event.target.value)}
                   />
                 </Field>
-                <Field label="Descripción" htmlFor={`edit-desc-${backup.id}`}>
+                <Field
+                  label={t("common.description")}
+                  htmlFor={`edit-desc-${backup.id}`}
+                >
                   <Input
                     id={`edit-desc-${backup.id}`}
                     value={editDescription}
@@ -508,7 +532,7 @@ export function InstanceBackupsPanel({
                 </Field>
                 <div className="flex items-end gap-2">
                   <Button type="submit" size="sm" disabled={busy}>
-                    Guardar
+                    {t("common.save")}
                   </Button>
                   <Button
                     type="button"
@@ -516,7 +540,7 @@ export function InstanceBackupsPanel({
                     variant="secondary"
                     onClick={() => setEditingId(null)}
                   >
-                    Cancelar
+                    {t("common.cancel")}
                   </Button>
                 </div>
               </form>
@@ -526,16 +550,6 @@ export function InstanceBackupsPanel({
       </ul>
     </section>
   )
-}
-
-function kindLabel(kind: BackupItem["kind"]) {
-  if (kind === "scheduled") {
-    return "Automático"
-  }
-  if (kind === "pre_restore") {
-    return "Antes de restaurar"
-  }
-  return "Manual"
 }
 
 function formatBytes(bytes: number): string {

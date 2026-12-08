@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react"
 import { AppShell } from "@/components/app-shell"
 import { Button } from "@/components/ui/button"
 import { Field, Input } from "@/components/ui/field"
+import { useI18n } from "@/i18n/locale-provider"
 import { ApiError, apiFetch } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { canManageSettings, canViewSettings } from "@/lib/permissions"
@@ -11,6 +12,7 @@ import type { PanelSettings } from "@/lib/types"
 
 export default function SettingsPage() {
   const { me, isLoading } = useAuth()
+  const { t } = useI18n()
   const canView = canViewSettings(me)
   const canManage = canManageSettings(me)
   const [settings, setSettings] = useState<PanelSettings | null>(null)
@@ -37,11 +39,11 @@ export default function SettingsPage() {
       if (err instanceof ApiError && err.status === 401) {
         return
       }
-      setError(err instanceof Error ? err.message : "No se pudieron cargar ajustes")
+      setError(err instanceof Error ? err.message : t("settings.loadError"))
     } finally {
       setBusy(false)
     }
-  }, [canView])
+  }, [canView, t])
 
   useEffect(() => {
     if (!isLoading && me && canView) {
@@ -67,9 +69,9 @@ export default function SettingsPage() {
         }
       })
       setSettings(saved)
-      setSuccess("Ajustes guardados (sin secretos; BASE_URL solo en .env)")
+      setSuccess(t("settings.saved"))
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar")
+      setError(err instanceof Error ? err.message : t("settings.saveError"))
     } finally {
       setBusy(false)
     }
@@ -77,12 +79,12 @@ export default function SettingsPage() {
 
   return (
     <AppShell
-      title="Ajustes"
-      description="Defaults globales del panel. Los secretos solo viven en el entorno."
+      title={t("settings.title")}
+      description={t("settings.description")}
     >
       {!canView ? (
         <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
-          Necesitas permiso settings.view.
+          {t("settings.denied")}
         </p>
       ) : (
         <form
@@ -90,20 +92,26 @@ export default function SettingsPage() {
           className="max-w-xl space-y-4 rounded-2xl bg-white/85 p-5 ring-1 ring-stone-200"
         >
           {error ? (
-            <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800" role="alert">
+            <p
+              className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800"
+              role="alert"
+            >
               {error}
             </p>
           ) : null}
           {success ? (
-            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900" role="status">
+            <p
+              className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+              role="status"
+            >
               {success}
             </p>
           ) : null}
 
           <Field
-            label="BASE_URL (solo lectura)"
+            label={t("settings.baseUrl")}
             htmlFor="base-url"
-            hint="Cámbialo en .env / compose y reinicia. No se guarda en la base."
+            hint={t("settings.baseUrlHint")}
           >
             <Input
               id="base-url"
@@ -114,9 +122,15 @@ export default function SettingsPage() {
           </Field>
 
           <Field
-            label="Memoria por defecto"
+            label={t("settings.defaultMemory")}
             htmlFor="default-memory"
-            hint={settings ? `Origen: ${settings.source.defaultMemory}` : undefined}
+            hint={
+              settings
+                ? t("settings.source", {
+                    source: settings.source.defaultMemory
+                  })
+                : undefined
+            }
           >
             <Input
               id="default-memory"
@@ -127,9 +141,15 @@ export default function SettingsPage() {
           </Field>
 
           <Field
-            label="Puerto MC por defecto"
+            label={t("settings.defaultPort")}
             htmlFor="default-port"
-            hint={settings ? `Origen: ${settings.source.defaultMcPort}` : undefined}
+            hint={
+              settings
+                ? t("settings.source", {
+                    source: settings.source.defaultMcPort
+                  })
+                : undefined
+            }
           >
             <Input
               id="default-port"
@@ -143,9 +163,13 @@ export default function SettingsPage() {
           </Field>
 
           <Field
-            label="Imagen Docker MC"
+            label={t("settings.mcImage")}
             htmlFor="mc-image"
-            hint={settings ? `Origen: ${settings.source.mcImage}` : undefined}
+            hint={
+              settings
+                ? t("settings.source", { source: settings.source.mcImage })
+                : undefined
+            }
           >
             <Input
               id="mc-image"
@@ -157,10 +181,10 @@ export default function SettingsPage() {
 
           {canManage ? (
             <Button type="submit" disabled={busy}>
-              Guardar ajustes
+              {t("settings.save")}
             </Button>
           ) : (
-            <p className="text-sm text-stone-500">Solo lectura (settings.manage requerido).</p>
+            <p className="text-sm text-stone-500">{t("settings.readOnly")}</p>
           )}
         </form>
       )}

@@ -11,6 +11,10 @@ Repo: [marcc1c/marcternos-panel](https://github.com/marcc1c/marcternos-panel)
 - **DB:** PostgreSQL
 - **MC:** `itzg/minecraft-server` por instancia
 
+## Idioma / Language
+
+El panel web está en **español (por defecto)** e **inglés**. Cambia el idioma con el conmutador **ES / EN** en el login y en la cabecera del shell; la preferencia se guarda en cookie y `localStorage`.
+
 ## Puertos y paths
 
 | Qué | Valor |
