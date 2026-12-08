@@ -3,6 +3,7 @@ import { hashPassword } from "better-auth/crypto"
 import {
   isPermission,
   isRolePreset,
+  type InstanceRole,
   type PermissionGrant,
   type RolePreset
 } from "@marcternos/shared"
@@ -11,6 +12,11 @@ import type { Db } from "../db/index.js"
 import { account, user, type UserRow } from "../db/schema.js"
 import { conflict, notFound, validation } from "../lib/errors.js"
 import { createId } from "../lib/ids.js"
+import {
+  applyUserInstanceRoles,
+  getUserInstanceRoles,
+  parseInstanceRolesInput
+} from "./instance-members.js"
 import {
   getEffectiveGrants,
   listStoredGrants,
@@ -27,6 +33,8 @@ export interface UserDto {
   permissions: PermissionGrant[]
   /** Grants stored in DB (for edit UI). */
   storedPermissions: PermissionGrant[]
+  /** Per-instance membership roles (source of truth for server access). */
+  instanceRoles: Record<string, InstanceRole>
   createdAt: string
 }
 
@@ -84,10 +92,12 @@ function parseRolePreset(value: unknown): RolePreset | null | undefined {
 async function toUserDto(db: Db, row: UserRow): Promise<UserDto> {
   const storedPermissions = await listStoredGrants(db, row.id)
   const permissions = await getEffectiveGrants(db, row)
+  const instanceRoles = await getUserInstanceRoles(db, row.id)
   return {
     ...toAuthUserView(row),
     permissions,
     storedPermissions,
+    instanceRoles,
     createdAt: row.createdAt.toISOString()
   }
 }
@@ -102,7 +112,7 @@ export async function listUsers(db: Db): Promise<UserDto[]> {
   return result
 }
 
-/** Create a credential user and materialize grants. */
+/** Create a credential user and materialize grants + instance roles. */
 export async function createUser(
   db: Db,
   body: Record<string, unknown>
@@ -112,6 +122,7 @@ export async function createUser(
   const name = typeof body.name === "string" ? body.name.trim() : ""
   const rolePreset = parseRolePreset(body.rolePreset) ?? null
   const permissions = parseGrantInput(body.permissions)
+  const instanceRoles = parseInstanceRolesInput(body.instanceRoles)
 
   if (!email || !email.includes("@")) {
     throw validation("Valid email is required")
@@ -159,11 +170,15 @@ export async function createUser(
     permissions
   })
 
+  if (instanceRoles) {
+    await applyUserInstanceRoles(db, userId, instanceRoles, true)
+  }
+
   const row = await db.select().from(user).where(eq(user.id, userId)).limit(1)
   return toUserDto(db, row[0]!)
 }
 
-/** Patch user profile, password, and/or grants. */
+/** Patch user profile, password, grants, and/or instance roles. */
 export async function updateUser(
   db: Db,
   userId: string,
@@ -224,7 +239,11 @@ export async function updateUser(
     })
   }
 
-  // Keep actor self-reference valid (no-op check for linters / future audit).
+  const instanceRoles = parseInstanceRolesInput(body.instanceRoles)
+  if (instanceRoles) {
+    await applyUserInstanceRoles(db, userId, instanceRoles, true)
+  }
+
   void actorId
 
   const [updated] = await db.select().from(user).where(eq(user.id, userId)).limit(1)

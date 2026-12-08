@@ -12,6 +12,7 @@ import {
   RotateCw,
   ScrollText,
   Settings2,
+  Shield,
   SlidersHorizontal,
   Square,
   Users
@@ -21,6 +22,7 @@ import { Button } from "@/components/ui/button"
 import { useInstance } from "@/components/instance-provider"
 import { useI18n } from "@/i18n/locale-provider"
 import { useAuth } from "@/lib/auth-context"
+import { canViewInstanceMembers } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 
 interface NavItem {
@@ -51,6 +53,7 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
     handleRestart
   } = useInstance()
 
+  const canSeeMembers = canViewInstanceMembers(me, instanceId)
   const base = `/servers/${instanceId}`
 
   const navItems: NavItem[] = [
@@ -102,6 +105,12 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
       label: t("instance.tabConfig"),
       icon: Settings2,
       visible: true
+    },
+    {
+      href: `${base}/members`,
+      label: t("instance.tabMembers"),
+      icon: Shield,
+      visible: canSeeMembers
     }
   ].filter((item) => item.visible)
 

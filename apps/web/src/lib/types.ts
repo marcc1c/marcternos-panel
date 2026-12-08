@@ -1,4 +1,9 @@
-import type { Permission, PermissionGrant, RolePreset } from "@marcternos/shared"
+import type {
+  InstanceRole,
+  Permission,
+  PermissionGrant,
+  RolePreset
+} from "@marcternos/shared"
 
 export type ApiErrorCode =
   | "UNAUTHORIZED"
@@ -93,6 +98,7 @@ export interface PanelUser {
   rolePreset: RolePreset | null
   permissions: PermissionGrant[]
   storedPermissions?: PermissionGrant[]
+  instanceRoles?: Record<string, InstanceRole>
   createdAt: string
 }
 
@@ -106,7 +112,27 @@ export interface CreateUserBody {
   name: string
   rolePreset?: RolePreset | null
   permissions?: PermissionGrant[]
+  instanceRoles?: Record<string, InstanceRole | null>
 }
+
+export interface InstanceMember {
+  userId: string
+  email: string
+  name: string
+  role: InstanceRole
+  createdAt: string
+  updatedAt: string
+}
+
+export interface InstanceMembersResponse {
+  members: InstanceMember[]
+}
+
+export const INSTANCE_ROLE_OPTIONS: InstanceRole[] = [
+  "admin",
+  "operator",
+  "viewer"
+]
 
 export const INSTANCE_SOFTWARE_OPTIONS: InstanceSoftware[] = [
   "VANILLA",

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import {
   effectiveGrants,
   hasPermission,
@@ -45,7 +45,10 @@ export async function getEffectiveGrants(db: Db, row: UserRow): Promise<Permissi
   return effectiveGrants(row.rolePreset, stored)
 }
 
-/** Replace all grants for a user with the resolved set. */
+/**
+ * Replace **global** grants for a user with the resolved set.
+ * Instance-scoped grants (from instance_members sync) are preserved.
+ */
 export async function replaceUserGrants(
   db: Db,
   userId: string,
@@ -54,25 +57,30 @@ export async function replaceUserGrants(
     permissions?: PermissionGrant[] | null
   }
 ): Promise<PermissionGrant[]> {
-  const grants = normalizeGrants(resolvePermissionGrants(input))
+  const resolved = normalizeGrants(resolvePermissionGrants(input))
+  const globalGrants = resolved.filter((grant) => grant.scopeType === "global")
   const now = new Date()
 
-  await db.delete(permissionGrants).where(eq(permissionGrants.userId, userId))
+  await db
+    .delete(permissionGrants)
+    .where(
+      and(eq(permissionGrants.userId, userId), eq(permissionGrants.scopeType, "global"))
+    )
 
-  if (grants.length > 0) {
+  if (globalGrants.length > 0) {
     await db.insert(permissionGrants).values(
-      grants.map((grant) => ({
+      globalGrants.map((grant) => ({
         id: createId("grant"),
         userId,
         permission: grant.permission,
-        scopeType: grant.scopeType,
-        instanceId: grant.scopeType === "instance" ? grant.instanceId ?? null : null,
+        scopeType: "global" as const,
+        instanceId: null,
         createdAt: now
       }))
     )
   }
 
-  return grants
+  return globalGrants
 }
 
 /** Throw FORBIDDEN when the actor lacks the permission. */

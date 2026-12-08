@@ -51,6 +51,25 @@ export function canManageUsers(me: MeResponse | null | undefined) {
   return hasPermission(me, PERMISSIONS.USERS_MANAGE)
 }
 
+/** Panel users.manage or instance admin (instance.update) can manage members. */
+export function canManageInstanceMembers(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return (
+    canManageUsers(me) || hasPermission(me, PERMISSIONS.INSTANCE_UPDATE, instanceId)
+  )
+}
+
+export function canViewInstanceMembers(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return (
+    canViewUsers(me) || hasPermission(me, PERMISSIONS.INSTANCE_UPDATE, instanceId)
+  )
+}
+
 export function canViewInstances(me: MeResponse | null | undefined) {
   return hasPermission(me, PERMISSIONS.INSTANCE_VIEW)
 }

@@ -145,6 +145,30 @@ async function ensureRequiredPanelObjects(
 
   await sql.unsafe(`
     DO $$ BEGIN
+      CREATE TYPE "public"."instance_role" AS ENUM('admin', 'operator', 'viewer');
+    EXCEPTION
+      WHEN duplicate_object THEN NULL;
+    END $$
+  `)
+
+  await sql.unsafe(`
+    CREATE TABLE IF NOT EXISTS "instance_members" (
+      "id" text PRIMARY KEY NOT NULL,
+      "userId" text NOT NULL,
+      "instanceId" text NOT NULL,
+      "role" "instance_role" NOT NULL,
+      "createdAt" timestamp with time zone DEFAULT now() NOT NULL,
+      "updatedAt" timestamp with time zone DEFAULT now() NOT NULL
+    )
+  `)
+
+  await sql.unsafe(`
+    CREATE UNIQUE INDEX IF NOT EXISTS "instance_members_user_instance"
+      ON "instance_members" ("userId", "instanceId")
+  `)
+
+  await sql.unsafe(`
+    DO $$ BEGIN
       ALTER TABLE "backups"
         ADD CONSTRAINT "backups_instanceId_instances_id_fk"
         FOREIGN KEY ("instanceId") REFERENCES "public"."instances"("id")
@@ -155,7 +179,37 @@ async function ensureRequiredPanelObjects(
     END $$
   `)
 
-  const required = ["backups", "audit_logs", "panel_settings", "version_catalog_cache"]
+  await sql.unsafe(`
+    DO $$ BEGIN
+      ALTER TABLE "instance_members"
+        ADD CONSTRAINT "instance_members_userId_user_id_fk"
+        FOREIGN KEY ("userId") REFERENCES "public"."user"("id")
+        ON DELETE cascade ON UPDATE no action;
+    EXCEPTION
+      WHEN duplicate_object THEN NULL;
+      WHEN undefined_table THEN NULL;
+    END $$
+  `)
+
+  await sql.unsafe(`
+    DO $$ BEGIN
+      ALTER TABLE "instance_members"
+        ADD CONSTRAINT "instance_members_instanceId_instances_id_fk"
+        FOREIGN KEY ("instanceId") REFERENCES "public"."instances"("id")
+        ON DELETE cascade ON UPDATE no action;
+    EXCEPTION
+      WHEN duplicate_object THEN NULL;
+      WHEN undefined_table THEN NULL;
+    END $$
+  `)
+
+  const required = [
+    "backups",
+    "audit_logs",
+    "panel_settings",
+    "version_catalog_cache",
+    "instance_members"
+  ]
   const missing: string[] = []
   for (const table of required) {
     if (!(await tableExists(sql, table))) {

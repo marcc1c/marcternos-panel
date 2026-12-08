@@ -20,6 +20,7 @@ import { registerInstanceRoutes } from "./routes/instances.js"
 import { registerMeRoutes } from "./routes/me.js"
 import { registerOpsRoutes } from "./routes/ops.js"
 import { registerSettingsRoutes } from "./routes/settings.js"
+import { registerMemberRoutes } from "./routes/members.js"
 import { registerUserRoutes } from "./routes/users.js"
 import { createDockerService } from "./services/docker.js"
 import { startBackupScheduler } from "./services/backups.js"
@@ -95,6 +96,7 @@ async function main() {
   registerAuthRoutes(app, auth, db, env)
   registerMeRoutes(app, { auth, db })
   registerUserRoutes(app, { auth, db })
+  registerMemberRoutes(app, { auth, db })
   registerInstanceRoutes(app, { auth, db, env, docker })
   registerOpsRoutes(app, { auth, db, env, docker })
   registerBackupRoutes(app, { auth, db, env, docker })

@@ -19,6 +19,12 @@ export const rolePresetEnum = pgEnum("role_preset", [
 
 export const permissionScopeEnum = pgEnum("permission_scope", ["global", "instance"])
 
+export const instanceRoleEnum = pgEnum("instance_role", [
+  "admin",
+  "operator",
+  "viewer"
+])
+
 export const instanceSoftwareEnum = pgEnum("instance_software", [
   "VANILLA",
   "PAPER",
@@ -137,6 +143,29 @@ export const instances = pgTable("instances", {
   updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow()
 })
 
+/**
+ * Per-instance membership: source of truth for admin/operator/viewer roles.
+ * Grants for the pair are synced from ROLE_INSTANCE_PERMISSIONS.
+ */
+export const instanceMembers = pgTable(
+  "instance_members",
+  {
+    id: text("id").primaryKey(),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    instanceId: text("instanceId")
+      .notNull()
+      .references(() => instances.id, { onDelete: "cascade" }),
+    role: instanceRoleEnum("role").notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex("instance_members_user_instance").on(table.userId, table.instanceId)
+  ]
+)
+
 /** Cached MC version lists from public APIs (TTL enforced in service). */
 export const versionCatalogCache = pgTable("version_catalog_cache", {
   software: text("software").primaryKey(),
@@ -181,7 +210,8 @@ export const panelSettings = pgTable("panel_settings", {
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
-  permissionGrants: many(permissionGrants)
+  permissionGrants: many(permissionGrants),
+  instanceMembers: many(instanceMembers)
 }))
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -205,8 +235,20 @@ export const permissionGrantRelations = relations(permissionGrants, ({ one }) =>
   })
 }))
 
+export const instanceMemberRelations = relations(instanceMembers, ({ one }) => ({
+  user: one(user, {
+    fields: [instanceMembers.userId],
+    references: [user.id]
+  }),
+  instance: one(instances, {
+    fields: [instanceMembers.instanceId],
+    references: [instances.id]
+  })
+}))
+
 export type UserRow = typeof user.$inferSelect
 export type InstanceRow = typeof instances.$inferSelect
 export type PermissionGrantRow = typeof permissionGrants.$inferSelect
+export type InstanceMemberRow = typeof instanceMembers.$inferSelect
 export type BackupRow = typeof backups.$inferSelect
 export type AuditLogRow = typeof auditLogs.$inferSelect
