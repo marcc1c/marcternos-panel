@@ -5,6 +5,7 @@ import {
   Boxes,
   Copy,
   Cpu,
+  Eraser,
   HardDrive,
   MemoryStick,
   RefreshCw,
@@ -47,6 +48,9 @@ export default function InstanceDashboardPage() {
   const [command, setCommand] = useState("")
   const [commandOutput, setCommandOutput] = useState<string | null>(null)
   const [copyNote, setCopyNote] = useState<string | null>(null)
+  const [consoleNote, setConsoleNote] = useState<string | null>(null)
+  const [consolePaused, setConsolePaused] = useState(false)
+  const [clearedView, setClearedView] = useState(false)
   const [host, setHost] = useState("localhost")
   const consoleRef = useRef<HTMLPreElement>(null)
   const stickToBottom = useRef(true)
@@ -58,7 +62,7 @@ export default function InstanceDashboardPage() {
   }, [])
 
   useEffect(() => {
-    if (!canRead) {
+    if (!canRead || consolePaused) {
       return
     }
     void loadLogs()
@@ -66,14 +70,14 @@ export default function InstanceDashboardPage() {
       void loadLogs()
     }, LOGS_POLL_MS)
     return () => window.clearInterval(timer)
-  }, [canRead, loadLogs])
+  }, [canRead, consolePaused, loadLogs])
 
   useEffect(() => {
-    if (!stickToBottom.current || !consoleRef.current) {
+    if (clearedView || !stickToBottom.current || !consoleRef.current) {
       return
     }
     consoleRef.current.scrollTop = consoleRef.current.scrollHeight
-  }, [logs])
+  }, [logs, clearedView])
 
   if (!instance) {
     return null
@@ -104,6 +108,9 @@ export default function InstanceDashboardPage() {
         ? t("common.emDash")
         : instance.version
   const worldSizeLabel = stats?.worldSizeLabel ?? t("common.emDash")
+  const visibleLogs = clearedView ? [] : logs
+  const consoleText =
+    visibleLogs.length > 0 ? visibleLogs.join("\n") : t("instance.noLogs")
 
   const handleConsoleScroll = () => {
     const el = consoleRef.current
@@ -112,6 +119,11 @@ export default function InstanceDashboardPage() {
     }
     const distance = el.scrollHeight - el.scrollTop - el.clientHeight
     stickToBottom.current = distance < 48
+  }
+
+  const flashConsoleNote = (message: string) => {
+    setConsoleNote(message)
+    window.setTimeout(() => setConsoleNote(null), 1600)
   }
 
   const handleCopyAddress = async () => {
@@ -125,6 +137,30 @@ export default function InstanceDashboardPage() {
     }
   }
 
+  const handleCopyConsole = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        visibleLogs.length > 0 ? visibleLogs.join("\n") : ""
+      )
+      flashConsoleNote(t("instance.consoleCopied"))
+    } catch {
+      flashConsoleNote(t("instance.copyFailed"))
+    }
+  }
+
+  const handleClearConsole = () => {
+    setClearedView(true)
+    setConsolePaused(true)
+    stickToBottom.current = true
+    flashConsoleNote(t("instance.consoleCleared"))
+  }
+
+  const handleRefreshConsole = async () => {
+    setClearedView(false)
+    setConsolePaused(false)
+    await loadLogs()
+  }
+
   const handleSendCommand = async (event: FormEvent) => {
     event.preventDefault()
     if (!canWrite || !command.trim()) {
@@ -133,6 +169,8 @@ export default function InstanceDashboardPage() {
     setBusy(true)
     setError(null)
     setCommandOutput(null)
+    setClearedView(false)
+    setConsolePaused(false)
     try {
       const result = await apiFetch<ConsoleCommandResponse>(
         `/api/instances/${instanceId}/console`,
@@ -150,132 +188,138 @@ export default function InstanceDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <section
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
-        aria-label={t("instance.tabDashboard")}
-      >
-        <article className="glass-card rounded-2xl border-l-4 border-l-accent p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-accent-soft">
-                <Cpu className="size-4 text-accent" aria-hidden />
-              </div>
-              <p className="text-xs font-bold tracking-wide text-muted uppercase">
-                {t("instance.cardCpu")}
-              </p>
-            </div>
-            <p className="font-[family-name:var(--font-display)] text-xl font-bold text-foreground">
-              {cpuLabel}
-            </p>
-          </div>
-          <div className="mt-3 h-1 overflow-hidden rounded-full bg-surface-muted">
-            <div
-              className="h-full max-w-full rounded-full bg-accent transition-[width]"
-              style={{ width: `${Math.min(100, Math.max(0, cpuPercent))}%` }}
-            />
-          </div>
-        </article>
-
-        <article className="glass-card rounded-2xl border-l-4 border-l-emerald-500 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10">
-                <MemoryStick className="size-4 text-emerald-500" aria-hidden />
-              </div>
-              <p className="text-xs font-bold tracking-wide text-muted uppercase">
-                {t("instance.cardMemory")}
-              </p>
-            </div>
-            <p className="truncate font-[family-name:var(--font-display)] text-lg font-bold text-foreground">
-              {ramLabel}
-            </p>
-          </div>
-          <div className="mt-3 h-1 overflow-hidden rounded-full bg-surface-muted">
-            <div
-              className="h-full max-w-full rounded-full bg-emerald-500 transition-[width]"
-              style={{ width: `${Math.min(100, Math.max(0, ramPercent))}%` }}
-            />
-          </div>
-        </article>
-
-        <article className="glass-card rounded-2xl border-l-4 border-l-violet-500 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-violet-500/10">
-                <Users className="size-4 text-violet-400" aria-hidden />
-              </div>
-              <p className="text-xs font-bold tracking-wide text-muted uppercase">
-                {t("instance.cardPlayers")}
-              </p>
-            </div>
-            <p className="font-[family-name:var(--font-display)] text-xl font-bold text-foreground">
-              {playersLabel}
-            </p>
-          </div>
-        </article>
-
-        <article className="glass-card rounded-2xl border-l-4 border-l-sky-500 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/10">
-                <Server className="size-4 text-sky-400" aria-hidden />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate font-mono text-base font-bold text-foreground">
-                  {address}
+      <section className="space-y-3" aria-label={t("instance.resourcesAria")}>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <article className="glass-card rounded-2xl border-l-4 border-l-accent p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-accent-soft">
+                  <Cpu className="size-4 text-accent" aria-hidden />
+                </div>
+                <p className="text-xs font-bold tracking-wide text-muted uppercase">
+                  {t("instance.cardCpu")}
                 </p>
-                {copyNote ? (
-                  <p className="mt-1 text-xs text-accent-fg" role="status">
-                    {copyNote}
+              </div>
+              <p className="font-[family-name:var(--font-display)] text-xl font-bold text-foreground">
+                {cpuLabel}
+              </p>
+            </div>
+            <div className="mt-3 h-1 overflow-hidden rounded-full bg-surface-muted">
+              <div
+                className="h-full max-w-full rounded-full bg-accent transition-[width]"
+                style={{ width: `${Math.min(100, Math.max(0, cpuPercent))}%` }}
+              />
+            </div>
+          </article>
+
+          <article className="glass-card rounded-2xl border-l-4 border-l-emerald-500 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10">
+                  <MemoryStick className="size-4 text-emerald-500" aria-hidden />
+                </div>
+                <p className="text-xs font-bold tracking-wide text-muted uppercase">
+                  {t("instance.cardMemory")}
+                </p>
+              </div>
+              <p className="truncate font-[family-name:var(--font-display)] text-lg font-bold text-foreground">
+                {ramLabel}
+              </p>
+            </div>
+            <div className="mt-3 h-1 overflow-hidden rounded-full bg-surface-muted">
+              <div
+                className="h-full max-w-full rounded-full bg-emerald-500 transition-[width]"
+                style={{ width: `${Math.min(100, Math.max(0, ramPercent))}%` }}
+              />
+            </div>
+          </article>
+
+          <article className="glass-card rounded-2xl border-l-4 border-l-amber-500 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10">
+                  <HardDrive className="size-4 text-amber-500" aria-hidden />
+                </div>
+                <p className="text-xs font-bold tracking-wide text-muted uppercase">
+                  {t("instance.cardWorldSize")}
+                </p>
+              </div>
+              <p className="font-[family-name:var(--font-display)] text-xl font-bold text-foreground">
+                {worldSizeLabel}
+              </p>
+            </div>
+          </article>
+
+          <article className="glass-card rounded-2xl border-l-4 border-l-violet-500 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-violet-500/10">
+                  <Users className="size-4 text-violet-400" aria-hidden />
+                </div>
+                <p className="text-xs font-bold tracking-wide text-muted uppercase">
+                  {t("instance.cardPlayers")}
+                </p>
+              </div>
+              <p className="font-[family-name:var(--font-display)] text-xl font-bold text-foreground">
+                {playersLabel}
+              </p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section className="space-y-3" aria-label={t("instance.identityAria")}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <article className="glass-card rounded-2xl border-l-4 border-l-sky-500 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/10">
+                  <Server className="size-4 text-sky-400" aria-hidden />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold tracking-wide text-muted uppercase">
+                    {t("instance.cardAddress")}
                   </p>
-                ) : null}
+                  <p className="truncate font-mono text-base font-bold text-foreground">
+                    {address}
+                  </p>
+                  {copyNote ? (
+                    <p className="mt-1 text-xs text-accent-fg" role="status">
+                      {copyNote}
+                    </p>
+                  ) : null}
+                </div>
               </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void handleCopyAddress()}
+                aria-label={t("instance.copyAddress")}
+              >
+                <Copy className="size-3.5" aria-hidden />
+              </Button>
             </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void handleCopyAddress()}
-              aria-label={t("instance.copyAddress")}
-            >
-              <Copy className="size-3.5" aria-hidden />
-            </Button>
-          </div>
-        </article>
+          </article>
 
-        <article className="glass-card rounded-2xl border-l-4 border-l-amber-500 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10">
-                <HardDrive className="size-4 text-amber-500" aria-hidden />
+          <article className="glass-card rounded-2xl border-l-4 border-l-orange-500 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-orange-500/10">
+                  <Boxes className="size-4 text-orange-400" aria-hidden />
+                </div>
+                <p className="text-xs font-bold tracking-wide text-muted uppercase">
+                  {t("instance.cardSoftware")}
+                </p>
               </div>
-              <p className="text-xs font-bold tracking-wide text-muted uppercase">
-                {t("instance.cardWorldSize")}
-              </p>
-            </div>
-            <p className="font-[family-name:var(--font-display)] text-xl font-bold text-foreground">
-              {worldSizeLabel}
-            </p>
-          </div>
-        </article>
-
-        <article className="glass-card rounded-2xl border-l-4 border-l-orange-500 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-orange-500/10">
-                <Boxes className="size-4 text-orange-400" aria-hidden />
+              <div className="text-right">
+                <p className="font-[family-name:var(--font-display)] text-lg font-bold text-foreground">
+                  {softwareLabel}
+                </p>
+                <p className="font-mono text-sm text-muted">{versionLabel}</p>
               </div>
-              <p className="text-xs font-bold tracking-wide text-muted uppercase">
-                {t("instance.cardSoftware")}
-              </p>
             </div>
-            <div className="text-right">
-              <p className="font-[family-name:var(--font-display)] text-lg font-bold text-foreground">
-                {softwareLabel}
-              </p>
-              <p className="font-mono text-sm text-muted">{versionLabel}</p>
-            </div>
-          </div>
-        </article>
+          </article>
+        </div>
       </section>
 
       <section
@@ -296,17 +340,43 @@ export default function InstanceDashboardPage() {
                 source: logSource || t("common.emDash")
               })}
             </p>
+            {consoleNote ? (
+              <p className="text-xs text-accent-fg" role="status">
+                {consoleNote}
+              </p>
+            ) : null}
           </div>
           {canRead ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void loadLogs()}
-              disabled={busy}
-            >
-              <RefreshCw className="size-3.5" aria-hidden />
-              {t("common.refresh")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void handleCopyConsole()}
+                aria-label={t("instance.copyConsoleAria")}
+              >
+                <Copy className="size-3.5" aria-hidden />
+                {t("instance.copyConsole")}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={handleClearConsole}
+                aria-label={t("instance.clearConsoleAria")}
+              >
+                <Eraser className="size-3.5" aria-hidden />
+                {t("instance.clearConsole")}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void handleRefreshConsole()}
+                disabled={busy}
+                aria-label={t("common.refresh")}
+              >
+                <RefreshCw className="size-3.5" aria-hidden />
+                {t("common.refresh")}
+              </Button>
+            </div>
           ) : null}
         </div>
 
@@ -315,7 +385,7 @@ export default function InstanceDashboardPage() {
           onScroll={handleConsoleScroll}
           className="glass-console max-h-[min(60vh,520px)] min-h-72 overflow-auto p-5 text-[11px] leading-relaxed sm:p-6"
         >
-          {logs.length > 0 ? logs.join("\n") : t("instance.noLogs")}
+          {consoleText}
         </pre>
 
         <div className="border-t border-border bg-background/40 px-4 py-4 sm:px-5">

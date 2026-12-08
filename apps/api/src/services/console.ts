@@ -15,6 +15,25 @@ async function requireInstance(db: Db, id: string) {
   return row
 }
 
+/**
+ * Panel poll opens rcon-cli every few seconds; Vanilla logs each connect/disconnect.
+ * Hide that noise in the live console — keep real gameplay / errors visible.
+ */
+function isNoisyRconLogLine(line: string): boolean {
+  if (!/RCON/i.test(line)) {
+    return false
+  }
+  return (
+    /Thread RCON Client .+ (started|shutting down)/i.test(line) ||
+    /RCON Client .+ shutting down/i.test(line) ||
+    /RCON Listener .+: Thread RCON Client .+ started/i.test(line)
+  )
+}
+
+function filterConsoleLines(lines: string[], tail: number): string[] {
+  return lines.filter((line) => !isNoisyRconLogLine(line)).slice(-tail)
+}
+
 export async function getInstanceLogs(
   db: Db,
   docker: DockerService,
@@ -24,11 +43,17 @@ export async function getInstanceLogs(
 ): Promise<{ lines: string[]; source: "docker" | "file" | "empty" }> {
   const row = await requireInstance(db, id)
   const safeTail = Math.min(Math.max(tail, 1), 2000)
+  // Pull extra raw lines so after RCON-noise filter we still fill the console.
+  const fetchTail = Math.min(safeTail * 3, 2000)
 
   try {
-    const fromDocker = await docker.getLogs(row, safeTail)
+    const fromDocker = await docker.getLogs(row, fetchTail)
     if (fromDocker.lines.length > 0) {
-      return fromDocker
+      const lines = filterConsoleLines(fromDocker.lines, safeTail)
+      return {
+        lines,
+        source: "docker"
+      }
     }
   } catch (error) {
     if (!(error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE")) {
@@ -39,10 +64,10 @@ export async function getInstanceLogs(
   const logPath = path.join(env.DATA_ROOT, id, "logs", "latest.log")
   try {
     const raw = await readFile(logPath, "utf8")
-    const lines = raw
-      .split(/\r?\n/)
-      .filter((line) => line.length > 0)
-      .slice(-safeTail)
+    const lines = filterConsoleLines(
+      raw.split(/\r?\n/).filter((line) => line.length > 0),
+      safeTail
+    )
     return {
       lines,
       source: lines.length > 0 ? "file" : "empty"

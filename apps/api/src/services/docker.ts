@@ -176,25 +176,6 @@ function computeCpuPercent(stats: Docker.ContainerStats): number | null {
   return Math.round((cpuDelta / systemDelta) * online * 1000) / 10
 }
 
-function parseMemoryBytes(memory: string): number {
-  const match = /^(\d+(?:\.\d+)?)([KMGT]?)B?$/i.exec(memory.trim())
-  if (!match) {
-    return 2 * 1024 * 1024 * 1024
-  }
-
-  const value = Number(match[1])
-  const unit = match[2].toUpperCase()
-  const multipliers: Record<string, number> = {
-    "": 1,
-    K: 1024,
-    M: 1024 ** 2,
-    G: 1024 ** 3,
-    T: 1024 ** 4
-  }
-
-  return Math.floor(value * (multipliers[unit] ?? 1024 ** 3))
-}
-
 function mapDockerState(state?: Docker.ContainerInspectInfo["State"]): DockerStatus {
   if (!state) {
     return "unknown"
@@ -322,9 +303,9 @@ export function createDockerService(env: Env): DockerService {
     const containerDataPath = path.join(env.DATA_ROOT, instance.id)
     await ensureInstanceDataDir(containerDataPath)
 
-    const memoryBytes = parseMemoryBytes(instance.memory)
-    const nanoCpus = Math.floor(env.DEFAULT_CPU_LIMIT * 1e9)
     const image = options?.image?.trim() || env.MC_IMAGE
+    // Do NOT set HostConfig.Memory / NanoCpus — the operator limits resources on
+    // the Docker host/NAS. MEMORY= below is only the JVM heap hint for itzg.
 
     // Always recreate so memory/port/software/version/jvmArgs from DB apply.
     const existing = await findContainer(docker, instance)
@@ -406,8 +387,6 @@ export function createDockerService(env: Env): DockerService {
               }
             ]
           },
-          Memory: memoryBytes,
-          NanoCpus: nanoCpus,
           RestartPolicy: {
             Name: "unless-stopped"
           }
