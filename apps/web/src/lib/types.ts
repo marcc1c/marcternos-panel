@@ -105,6 +105,16 @@ export const INSTANCE_SOFTWARE_OPTIONS: InstanceSoftware[] = [
   "SPIGOT"
 ]
 
+export const INSTANCE_SOFTWARE_LABELS: Record<InstanceSoftware, string> = {
+  VANILLA: "Vanilla (oficial)",
+  PAPER: "Paper",
+  PURPUR: "Purpur",
+  FABRIC: "Fabric",
+  FORGE: "Forge",
+  QUILT: "Quilt",
+  SPIGOT: "Spigot"
+}
+
 export const ROLE_PRESET_OPTIONS: RolePreset[] = [
   "owner",
   "admin",

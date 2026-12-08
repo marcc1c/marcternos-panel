@@ -1,7 +1,7 @@
 "use client"
 
 import { FormEvent, useCallback, useEffect, useState } from "react"
-import { Play, Plus, Square } from "lucide-react"
+import { Play, Plus, Square, Trash2 } from "lucide-react"
 import { AppShell } from "@/components/app-shell"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
@@ -10,10 +10,12 @@ import { ApiError, apiFetch } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import {
   canCreateInstances,
+  canDeleteInstance,
   canStartInstance,
   canStopInstance
 } from "@/lib/permissions"
 import {
+  INSTANCE_SOFTWARE_LABELS,
   INSTANCE_SOFTWARE_OPTIONS,
   type CreateInstanceBody,
   type Instance,
@@ -40,6 +42,9 @@ export default function ServersPage() {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<CreateInstanceBody>(EMPTY_FORM)
+  const [deleteTarget, setDeleteTarget] = useState<Instance | null>(null)
+  const [wipeData, setWipeData] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const canCreate = canCreateInstances(me)
 
@@ -144,6 +149,38 @@ export default function ServersPage() {
     }
   }
 
+  const handleDelete = async () => {
+    if (!deleteTarget) {
+      return
+    }
+
+    setIsDeleting(true)
+    setListError(null)
+
+    try {
+      const wipeQuery = wipeData ? "?wipe=true" : "?wipe=false"
+      await apiFetch<void>(`/api/instances/${deleteTarget.id}${wipeQuery}`, {
+        method: "DELETE"
+      })
+      setInstances((current) =>
+        current.filter((item) => item.id !== deleteTarget.id)
+      )
+      setFormSuccess(
+        wipeData
+          ? `Servidor «${deleteTarget.name}» eliminado (datos borrados)`
+          : `Servidor «${deleteTarget.name}» eliminado (datos conservados)`
+      )
+      setDeleteTarget(null)
+      setWipeData(false)
+    } catch (err) {
+      setListError(
+        err instanceof Error ? err.message : "No se pudo eliminar el servidor"
+      )
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
   return (
     <AppShell
       title="Servidores"
@@ -220,7 +257,7 @@ export default function ServersPage() {
               >
                 {INSTANCE_SOFTWARE_OPTIONS.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {INSTANCE_SOFTWARE_LABELS[option]}
                   </option>
                 ))}
               </Select>
@@ -312,7 +349,8 @@ export default function ServersPage() {
             {instances.map((instance) => {
               const canStart = canStartInstance(me, instance.id)
               const canStop = canStopInstance(me, instance.id)
-              const isBusy = busyId === instance.id
+              const canDelete = canDeleteInstance(me, instance.id)
+              const isBusy = busyId === instance.id || isDeleting
               const isRunningLike =
                 instance.status === "running" || instance.status === "starting"
               const isStoppedLike =
@@ -334,8 +372,10 @@ export default function ServersPage() {
                       <StatusBadge status={instance.status} />
                     </div>
                     <p className="text-sm text-stone-600">
-                      {instance.software} · {instance.version} · {instance.memory}{" "}
-                      · puerto {instance.mcPort}
+                      {INSTANCE_SOFTWARE_LABELS[instance.software] ??
+                        instance.software}{" "}
+                      · {instance.version} · {instance.memory} · puerto{" "}
+                      {instance.mcPort}
                     </p>
                   </div>
 
@@ -364,12 +404,82 @@ export default function ServersPage() {
                         {isBusy ? "…" : "Stop"}
                       </Button>
                     ) : null}
+
+                    {canDelete ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setWipeData(false)
+                          setDeleteTarget(instance)
+                        }}
+                        disabled={isBusy}
+                        aria-label={`Eliminar ${instance.name}`}
+                      >
+                        <Trash2 className="size-3.5" aria-hidden />
+                        Eliminar
+                      </Button>
+                    ) : null}
                   </div>
                 </li>
               )
             })}
           </ul>
         </section>
+
+        {deleteTarget ? (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-instance-title"
+          >
+            <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-lg ring-1 ring-stone-200">
+              <h2
+                id="delete-instance-title"
+                className="font-[family-name:var(--font-display)] text-xl text-stone-900"
+              >
+                Eliminar «{deleteTarget.name}»
+              </h2>
+              <p className="text-sm text-stone-600">
+                Se detendrá el contenedor y se quitará del panel. Puedes conservar
+                o borrar los archivos del mundo.
+              </p>
+              <label className="flex items-start gap-3 text-sm text-stone-700">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4 rounded border-stone-300"
+                  checked={wipeData}
+                  onChange={(event) => setWipeData(event.target.checked)}
+                />
+                <span>
+                  Borrar también los datos en disco (`wipe=true`). Esta acción no
+                  se puede deshacer.
+                </span>
+              </label>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setDeleteTarget(null)
+                    setWipeData(false)
+                  }}
+                  disabled={isDeleting}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => void handleDelete()}
+                  disabled={isDeleting}
+                  aria-label={`Confirmar eliminación de ${deleteTarget.name}`}
+                >
+                  {isDeleting ? "Eliminando…" : "Eliminar"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
     </AppShell>
   )
