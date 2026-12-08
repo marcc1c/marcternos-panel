@@ -1,19 +1,37 @@
 # NAS deploy root: /volume1/docker/marcternos
-# Host data: /volume1/docker/marcternos/data → container DATA_ROOT=/data
-# MC containers bind HOST_DATA_ROOT/<id>:/data as uid 1000 — keep dirs mode ≥0755
-# (never 000). Repair: docs/nas-ops.md / scripts/nas-fix-instance-perms.sh
+#
+# Three services on one Linux host (UGREEN/Synology-style):
+#   postgres  — panel DB only (never chown this to uid 1000)
+#   api       — Fastify + Docker socket + DATA_ROOT bind
+#   web       — Next.js panel (proxies /api → api:3848)
+#
+# Minecraft servers are EXTRA containers created by the API (itzg), not compose
+# services. They bind HOST_DATA_ROOT/<instanceId>:/data as uid 1000.
+#
+# Host worlds: HOST_DATA_ROOT → /volume1/docker/marcternos/data
+# Host DB:     HOST_POSTGRES_DATA (default: …/data/postgres — keep outside instance dirs)
+# Repair:      docs/nas-ops.md · scripts/nas-fix-instance-perms.sh
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   postgres:
     image: postgres:16-alpine
     container_name: marcternos-postgres
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-marcternos}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
       POSTGRES_DB: ${POSTGRES_DB:-marcternos}
     volumes:
-      - ${HOST_DATA_ROOT:-/volume1/docker/marcternos/data}/postgres:/var/lib/postgresql/data
+      # Prefer a sibling path (…/postgres) so a blind chown -R on data/ cannot
+      # break the DB. Existing installs keep …/data/postgres via .env override.
+      - ${HOST_POSTGRES_DATA:-/volume1/docker/marcternos/data/postgres}:/var/lib/postgresql/data
     # No host port: avoids clash with other Postgres on the NAS.
     # API reaches it as postgres:5432 on the compose network.
     # NAS disks (e.g. UGREEN DXP2800) can take >60s on first init — allow a long start_period
@@ -29,6 +47,7 @@ services:
     image: redis:7-alpine
     container_name: marcternos-redis
     restart: unless-stopped
+    logging: *default-logging
     profiles: ["redis"]
     ports:
       - "6379:6379"
@@ -39,6 +58,7 @@ services:
       dockerfile: apps/api/Dockerfile
     container_name: marcternos-api
     restart: unless-stopped
+    logging: *default-logging
     env_file:
       - .env
     environment:
@@ -60,16 +80,29 @@ services:
       OWNER_EMAIL: ${OWNER_EMAIL}
       OWNER_PASSWORD: ${OWNER_PASSWORD}
       OWNER_NAME: ${OWNER_NAME:-Owner}
-      # Sync schema via drizzle-kit push on API boot (NAS-friendly; set false to skip)
+      # Force schema sync on NAS even if the image ENV defaults to false
       RUN_DB_PUSH: ${RUN_DB_PUSH:-true}
     volumes:
       - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      # Mount worlds only — postgres lives on a separate volume path above
       - ${HOST_DATA_ROOT:-/volume1/docker/marcternos/data}:${DATA_ROOT:-/data}
     ports:
       - "${API_PORT:-3848}:3848"
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3848/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
 
   web:
     build:
@@ -77,6 +110,7 @@ services:
       dockerfile: apps/web/Dockerfile
     container_name: marcternos-web
     restart: unless-stopped
+    logging: *default-logging
     env_file:
       - .env
     environment:
@@ -90,4 +124,17 @@ services:
     ports:
       - "${PANEL_PORT:-3847}:3000"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 60s

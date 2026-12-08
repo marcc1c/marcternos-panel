@@ -12,13 +12,18 @@ if [[ ! -d "$DATA_ROOT" ]]; then
   exit 1
 fi
 
-echo "Fixing ownership/mode under $DATA_ROOT (skip postgres/)"
+echo "Fixing ownership/mode under $DATA_ROOT (skip postgres/ and other DB dirs)"
+echo "WARNING: never chown -R 1000:1000 on the whole data tree if Postgres lives there."
 shopt -s nullglob
 for dir in "$DATA_ROOT"/*; do
   base="$(basename "$dir")"
-  if [[ "$base" == "postgres" ]]; then
-    continue
-  fi
+  # Skip database / infra dirs that must NOT be owned by itzg uid 1000
+  case "$base" in
+    postgres|pgdata|db|redis)
+      echo "  skip $dir"
+      continue
+      ;;
+  esac
   if [[ ! -d "$dir" ]]; then
     continue
   fi
