@@ -1,36 +1,81 @@
 import Fastify from "fastify"
+import cors from "@fastify/cors"
+import cookie from "@fastify/cookie"
 import { PANEL_VERSION } from "@marcternos/shared"
-
-const port = Number(process.env.API_PORT || 4000)
-const host = process.env.API_HOST || "0.0.0.0"
-const trustProxy = String(process.env.TRUST_PROXY || "false").toLowerCase() === "true"
-
-const app = Fastify({
-  logger: true,
-  trustProxy
-})
-
-app.get("/health", async () => ({
-  ok: true,
-  service: "marcternos-api"
-}))
-
-app.get("/version", async () => ({
-  name: "marcternos",
-  version: PANEL_VERSION
-}))
-
-app.get("/api/ready", async () => ({
-  ready: true,
-  version: PANEL_VERSION,
-  message: "Bootstrap API — auth and Docker instances come next"
-}))
+import { createAuth } from "./auth/index.js"
+import { seedOwnerIfNeeded } from "./auth/seed.js"
+import { createDb } from "./db/index.js"
+import { loadEnv } from "./env.js"
+import { ApiError, errorBody } from "./lib/errors.js"
+import { registerAuthRoutes } from "./routes/auth.js"
+import { registerInstanceRoutes } from "./routes/instances.js"
+import { registerMeRoutes } from "./routes/me.js"
+import { registerUserRoutes } from "./routes/users.js"
+import { createDockerService } from "./services/docker.js"
 
 async function main() {
-  await app.listen({ port, host })
+  const env = loadEnv()
+  const db = createDb(env)
+  const auth = createAuth(db, env)
+  const docker = createDockerService(env)
+
+  const app = Fastify({
+    logger: true,
+    trustProxy: env.TRUST_PROXY
+  })
+
+  await app.register(cors, {
+    origin: env.BASE_URL,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "Cookie"]
+  })
+
+  await app.register(cookie)
+
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof ApiError) {
+      return reply.status(error.statusCode).send(errorBody(error.code, error.message))
+    }
+
+    if (error && typeof error === "object" && "validation" in error) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "Validation failed"
+      return reply.status(400).send(errorBody("VALIDATION", message))
+    }
+
+    app.log.error(error)
+    const message =
+      error instanceof Error ? error.message : "Internal server error"
+    return reply.status(500).send(errorBody("INTERNAL", message))
+  })
+
+  app.get("/health", async () => ({
+    ok: true,
+    service: "marcternos-api"
+  }))
+
+  app.get("/version", async () => ({
+    name: "marcternos",
+    version: PANEL_VERSION
+  }))
+
+  registerAuthRoutes(app, auth)
+  registerMeRoutes(app, { auth, db })
+  registerUserRoutes(app, { auth, db })
+  registerInstanceRoutes(app, { auth, db, env, docker })
+
+  await seedOwnerIfNeeded(db, env, app.log)
+
+  await app.listen({
+    port: env.API_PORT,
+    host: env.API_HOST
+  })
 }
 
 main().catch((error) => {
-  app.log.error(error)
+  console.error(error)
   process.exit(1)
 })

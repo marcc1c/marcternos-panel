@@ -1,0 +1,157 @@
+import { relations } from "drizzle-orm"
+import {
+  boolean,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex
+} from "drizzle-orm/pg-core"
+
+export const rolePresetEnum = pgEnum("role_preset", [
+  "owner",
+  "admin",
+  "operator",
+  "viewer",
+  "friend"
+])
+
+export const permissionScopeEnum = pgEnum("permission_scope", ["global", "instance"])
+
+export const instanceSoftwareEnum = pgEnum("instance_software", [
+  "VANILLA",
+  "PAPER",
+  "PURPUR",
+  "FABRIC",
+  "FORGE",
+  "QUILT",
+  "SPIGOT"
+])
+
+export const instanceStatusEnum = pgEnum("instance_status", [
+  "running",
+  "stopped",
+  "starting",
+  "stopping",
+  "error",
+  "unknown"
+])
+
+/** Better Auth user table + panel rolePreset. */
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("emailVerified").notNull().default(false),
+  image: text("image"),
+  rolePreset: rolePresetEnum("rolePreset"),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow()
+})
+
+export const session = pgTable("session", {
+  id: text("id").primaryKey(),
+  expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow(),
+  ipAddress: text("ipAddress"),
+  userAgent: text("userAgent"),
+  userId: text("userId")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" })
+})
+
+export const account = pgTable("account", {
+  id: text("id").primaryKey(),
+  accountId: text("accountId").notNull(),
+  providerId: text("providerId").notNull(),
+  userId: text("userId")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  accessToken: text("accessToken"),
+  refreshToken: text("refreshToken"),
+  idToken: text("idToken"),
+  accessTokenExpiresAt: timestamp("accessTokenExpiresAt", { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp("refreshTokenExpiresAt", { withTimezone: true }),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow()
+})
+
+export const verification = pgTable("verification", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow()
+})
+
+export const permissionGrants = pgTable(
+  "permission_grants",
+  {
+    id: text("id").primaryKey(),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    permission: text("permission").notNull(),
+    scopeType: permissionScopeEnum("scopeType").notNull().default("global"),
+    instanceId: text("instanceId"),
+    createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex("permission_grants_unique").on(
+      table.userId,
+      table.permission,
+      table.scopeType,
+      table.instanceId
+    )
+  ]
+)
+
+export const instances = pgTable("instances", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  software: instanceSoftwareEnum("software").notNull().default("VANILLA"),
+  version: text("version").notNull().default("LATEST"),
+  mcPort: integer("mcPort").notNull(),
+  memory: text("memory").notNull().default("2G"),
+  status: instanceStatusEnum("status").notNull().default("stopped"),
+  containerId: text("containerId"),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow()
+})
+
+export const userRelations = relations(user, ({ many }) => ({
+  sessions: many(session),
+  accounts: many(account),
+  permissionGrants: many(permissionGrants)
+}))
+
+export const sessionRelations = relations(session, ({ one }) => ({
+  user: one(user, {
+    fields: [session.userId],
+    references: [user.id]
+  })
+}))
+
+export const accountRelations = relations(account, ({ one }) => ({
+  user: one(user, {
+    fields: [account.userId],
+    references: [user.id]
+  })
+}))
+
+export const permissionGrantRelations = relations(permissionGrants, ({ one }) => ({
+  user: one(user, {
+    fields: [permissionGrants.userId],
+    references: [user.id]
+  })
+}))
+
+export type UserRow = typeof user.$inferSelect
+export type InstanceRow = typeof instances.$inferSelect
+export type PermissionGrantRow = typeof permissionGrants.$inferSelect
