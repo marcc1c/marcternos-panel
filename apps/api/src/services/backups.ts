@@ -10,16 +10,12 @@ import path from "node:path"
 import { tmpdir } from "node:os"
 import { pipeline } from "node:stream/promises"
 import { createReadStream } from "node:fs"
-import { createRequire } from "node:module"
 import extractZip from "extract-zip"
-
-const require = createRequire(import.meta.url)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const archiver = require("archiver") as any
 import { and, asc, desc, eq, inArray } from "drizzle-orm"
 import type { Db } from "../db/index.js"
 import { backups, instances, type BackupRow, type InstanceRow } from "../db/schema.js"
 import type { Env } from "../env.js"
+import { archiver } from "../lib/archiver.js"
 import { createId } from "../lib/ids.js"
 import {
   ensureInstanceDataDir,

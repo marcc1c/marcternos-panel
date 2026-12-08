@@ -8,7 +8,6 @@ import {
   writeFile
 } from "node:fs/promises"
 import { createReadStream, createWriteStream } from "node:fs"
-import { createRequire } from "node:module"
 import path from "node:path"
 import { PassThrough } from "node:stream"
 import { pipeline } from "node:stream/promises"
@@ -17,6 +16,7 @@ import { eq } from "drizzle-orm"
 import type { Db } from "../db/index.js"
 import { instances } from "../db/schema.js"
 import type { Env } from "../env.js"
+import { archiver } from "../lib/archiver.js"
 import {
   ensureInstanceDataDir,
   ensureMcWritable
@@ -29,11 +29,6 @@ function assertMutablePath(relativePath: string, action: string) {
     throw forbidden(`Protected system path — cannot ${action}`)
   }
 }
-
-// archiver is CJS; default ESM import breaks under Node 22 + "type": "module"
-const require = createRequire(import.meta.url)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const archiver = require("archiver") as any
 
 const TEXT_MAX_BYTES = 1_000_000
 
