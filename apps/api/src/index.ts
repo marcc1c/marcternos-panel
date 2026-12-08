@@ -6,6 +6,7 @@ import { createAuth } from "./auth/index.js"
 import { seedOwnerIfNeeded } from "./auth/seed.js"
 import { ensureSchema } from "./db/ensure-schema.js"
 import { createDb } from "./db/index.js"
+import { waitForDb } from "./db/wait-for-db.js"
 import { loadEnv } from "./env.js"
 import { ApiError, errorBody } from "./lib/errors.js"
 import { registerAddonRoutes } from "./routes/addons.js"
@@ -83,6 +84,7 @@ async function main() {
   registerCatalogRoutes(app, { auth, db })
   registerSettingsRoutes(app, { auth, db, env })
 
+  await waitForDb(sql, app.log)
   await ensureSchema(db, sql, app.log)
   await seedOwnerIfNeeded(db, env, app.log)
   startBackupScheduler(db, docker, env, app.log)

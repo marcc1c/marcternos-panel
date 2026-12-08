@@ -14,11 +14,14 @@ services:
       - ${HOST_DATA_ROOT:-/volume1/docker/marcternos/data}/postgres:/var/lib/postgresql/data
     # No host port: avoids clash with other Postgres on the NAS.
     # API reaches it as postgres:5432 on the compose network.
+    # NAS disks (e.g. UGREEN DXP2800) can take >60s on first init — allow a long start_period
+    # so compose does not mark postgres unhealthy while the data dir is still warming up.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-marcternos} -d ${POSTGRES_DB:-marcternos}"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 18
+      start_period: 120s
 
   redis:
     image: redis:7-alpine
