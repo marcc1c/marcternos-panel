@@ -3,8 +3,48 @@ import { constants as fsConstants } from "node:fs"
 import path from "node:path"
 import Docker from "dockerode"
 import type { Env } from "../env.js"
-import { ApiError, conflict, dockerUnavailable } from "../lib/errors.js"
+import { ApiError, conflict, dockerUnavailable, internal } from "../lib/errors.js"
 import type { InstanceRow } from "../db/schema.js"
+
+function dockerErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message
+  }
+  return String(error)
+}
+
+function isMissingImageError(message: string): boolean {
+  return /no such image|not found.*image|image .* not found/i.test(message)
+}
+
+async function ensureImage(docker: Docker, image: string): Promise<void> {
+  try {
+    await docker.getImage(image).inspect()
+    return
+  } catch {
+    // Missing locally — pull below.
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    docker.pull(image, (error: Error | null, stream?: NodeJS.ReadableStream) => {
+      if (error) {
+        reject(error)
+        return
+      }
+      if (!stream) {
+        reject(new Error(`Docker pull returned no stream for ${image}`))
+        return
+      }
+      docker.modem.followProgress(stream, (followError: Error | null) => {
+        if (followError) {
+          reject(followError)
+          return
+        }
+        resolve()
+      })
+    })
+  })
+}
 
 function parseServerProperties(raw: string): Record<string, string> {
   const props: Record<string, string> = {}
@@ -319,32 +359,56 @@ export function createDockerService(env: Env): DockerService {
       // No properties yet — itzg defaults
     }
 
-    const container = await docker.createContainer({
-      name,
-      Image: image,
-      Env: envVars,
-      HostConfig: {
-        Binds: [`${hostDataPath}:/data`],
-        PortBindings: {
-          "25565/tcp": [
-            {
-              HostPort: String(instance.mcPort)
-            }
-          ]
-        },
-        Memory: memoryBytes,
-        NanoCpus: nanoCpus,
-        RestartPolicy: {
-          Name: "unless-stopped"
-        }
-      },
-      Labels: {
-        "marcternos.instanceId": instance.id,
-        "marcternos.managed": "true"
-      }
-    })
+    try {
+      await ensureImage(docker, image)
+    } catch (error) {
+      const message = dockerErrorMessage(error)
+      throw internal(
+        `Could not pull Docker image «${image}»: ${message}. On the NAS run: sudo docker pull ${image}`
+      )
+    }
 
-    await container.start()
+    let container: Docker.Container
+    try {
+      container = await docker.createContainer({
+        name,
+        Image: image,
+        Env: envVars,
+        HostConfig: {
+          Binds: [`${hostDataPath}:/data`],
+          PortBindings: {
+            "25565/tcp": [
+              {
+                HostPort: String(instance.mcPort)
+              }
+            ]
+          },
+          Memory: memoryBytes,
+          NanoCpus: nanoCpus,
+          RestartPolicy: {
+            Name: "unless-stopped"
+          }
+        },
+        Labels: {
+          "marcternos.instanceId": instance.id,
+          "marcternos.managed": "true"
+        }
+      })
+    } catch (error) {
+      const message = dockerErrorMessage(error)
+      if (isMissingImageError(message)) {
+        throw internal(
+          `Docker image missing: «${image}». On the NAS run: sudo docker pull ${image}`
+        )
+      }
+      throw internal(`Could not create Minecraft container: ${message}`)
+    }
+
+    try {
+      await container.start()
+    } catch (error) {
+      throw internal(`Could not start Minecraft container: ${dockerErrorMessage(error)}`)
+    }
 
     const info = await container.inspect()
     return {

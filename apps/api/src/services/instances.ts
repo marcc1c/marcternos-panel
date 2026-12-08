@@ -528,10 +528,9 @@ export async function deleteInstance(
 
   try {
     await docker.removeContainer(row)
-  } catch (error) {
-    if (!(error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE")) {
-      throw error
-    }
+  } catch {
+    // Panel delete must succeed even if the MC container is already gone
+    // or Docker returns a transient inspect/remove error.
   }
 
   await db.delete(instances).where(eq(instances.id, id))

@@ -65,6 +65,7 @@ export const en: Messages = {
     submitting: "Signing in…",
     submitAria: "Sign in",
     errorGeneric: "Could not sign in. Check email and password.",
+    errorInvalid: "Incorrect email or password.",
     errorSession: "Signed in, but /api/me could not be loaded"
   },
   status: {

@@ -65,10 +65,19 @@ export async function apiFetch<T>(
 
   if (!response.ok) {
     const errorBody = data as ApiErrorBody | null
+    const record =
+      data && typeof data === "object" ? (data as Record<string, unknown>) : null
+    const betterAuthMessage =
+      typeof record?.message === "string" ? record.message : null
+    const betterAuthCode =
+      typeof record?.code === "string" ? record.code : null
+
     throw new ApiError(
       response.status,
-      errorBody?.error?.code ?? "INTERNAL",
-      errorBody?.error?.message ?? `Error HTTP ${response.status}`
+      errorBody?.error?.code ?? betterAuthCode ?? "INTERNAL",
+      errorBody?.error?.message ??
+        betterAuthMessage ??
+        `Error HTTP ${response.status}`
     )
   }
 

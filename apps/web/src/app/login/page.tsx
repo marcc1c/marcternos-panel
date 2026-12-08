@@ -48,7 +48,13 @@ export default function LoginPage() {
       router.replace("/")
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.message)
+        const looksInvalidAuth =
+          err.status === 400 ||
+          err.status === 401 ||
+          /invalid|password|credentials|unauthorized/i.test(
+            `${err.code} ${err.message}`
+          )
+        setError(looksInvalidAuth ? t("login.errorInvalid") : err.message)
       } else {
         setError(t("login.errorGeneric"))
       }

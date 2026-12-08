@@ -63,6 +63,7 @@ export const es = {
     submitting: "Entrando…",
     submitAria: "Iniciar sesión",
     errorGeneric: "No se pudo iniciar sesión. Revisa email y contraseña.",
+    errorInvalid: "Email o contraseña incorrectos.",
     errorSession: "Inicio de sesión correcto, pero no se pudo cargar /api/me"
   },
   status: {
