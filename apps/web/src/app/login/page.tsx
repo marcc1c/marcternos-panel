@@ -8,6 +8,7 @@ import { ApiError, apiFetch } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { LanguageSwitcher } from "@/i18n/language-switcher"
 import { useI18n } from "@/i18n/locale-provider"
+import { ThemeSwitcher } from "@/theme/theme-switcher"
 import { Button } from "@/components/ui/button"
 import { Field, Input } from "@/components/ui/field"
 
@@ -58,7 +59,8 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <div className="flex justify-end px-4 pt-4 sm:px-6">
+      <div className="flex justify-end gap-2 px-4 pt-4 sm:px-6">
+        <ThemeSwitcher />
         <LanguageSwitcher />
       </div>
 
@@ -67,15 +69,15 @@ export default function LoginPage() {
           <div className="flex justify-center">
             <BrandLogo href={false} size="lg" priority />
           </div>
-          <p className="font-[family-name:var(--font-display)] text-lg font-medium tracking-tight text-stone-800 sm:text-xl">
+          <p className="font-[family-name:var(--font-display)] text-lg font-medium tracking-tight text-foreground sm:text-xl">
             {t("login.headline")}
           </p>
-          <p className="text-stone-600">{t("login.subtitle")}</p>
+          <p className="text-muted">{t("login.subtitle")}</p>
         </div>
 
         <form
           onSubmit={(event) => void handleSubmit(event)}
-          className="space-y-4 rounded-2xl bg-white/80 p-6 shadow-sm ring-1 ring-stone-200"
+          className="space-y-4 rounded-2xl bg-surface/80 p-6 shadow-sm ring-1 ring-border backdrop-blur"
           aria-label={t("login.formAria")}
         >
           <Field label={t("common.email")} htmlFor="email">
@@ -106,7 +108,7 @@ export default function LoginPage() {
 
           {error ? (
             <p
-              className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200"
+              className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg ring-1 ring-danger-fg/25"
               role="alert"
             >
               {error}
@@ -124,10 +126,10 @@ export default function LoginPage() {
         </form>
       </main>
 
-      <footer className="border-t border-stone-200 bg-[#eef2eb] px-4 py-4">
+      <footer className="border-t border-border bg-surface-muted/60 px-4 py-4">
         <div className="flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
           <BrandLogo href={false} size="sm" className="opacity-90" />
-          <p className="text-sm text-stone-500">v{PANEL_VERSION}</p>
+          <p className="text-sm text-muted">v{PANEL_VERSION}</p>
         </div>
       </footer>
     </div>

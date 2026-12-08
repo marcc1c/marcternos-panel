@@ -162,17 +162,17 @@ export function InstanceBackupsPanel({
   return (
     <section className="space-y-4" aria-label={t("backups.aria")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-1 text-sm text-stone-600">
+        <div className="space-y-1 text-sm text-muted">
           <p>
             {t("backups.introBefore")}{" "}
-            <strong className="font-medium text-stone-800">
+            <strong className="font-medium text-foreground">
               {t("backups.introStrong")}
             </strong>
             {t("backups.introAfter")}
           </p>
           <p>
             {t("backups.totalFolder")}{" "}
-            <strong className="font-medium text-stone-800">
+            <strong className="font-medium text-foreground">
               {formatBytes(data?.totalSizeBytes ?? 0)}
             </strong>
           </p>
@@ -219,7 +219,7 @@ export function InstanceBackupsPanel({
 
       {info ? (
         <p
-          className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200"
+          className="rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent-fg ring-1 ring-accent/30"
           role="status"
         >
           {info}
@@ -228,13 +228,13 @@ export function InstanceBackupsPanel({
 
       {canEdit ? (
         <form
-          className="space-y-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200"
+          className="space-y-3 rounded-2xl bg-surface/85 p-4 ring-1 ring-border"
           onSubmit={handleSaveSettings}
         >
-          <p className="text-sm font-medium text-stone-900">
+          <p className="text-sm font-medium text-foreground">
             {t("backups.autoTitle")}
           </p>
-          <label className="flex items-center gap-2 text-sm text-stone-700">
+          <label className="flex items-center gap-2 text-sm text-foreground">
             <input
               type="checkbox"
               checked={settingsForm.autoEnabled}
@@ -298,7 +298,7 @@ export function InstanceBackupsPanel({
             </Field>
           </div>
           {settingsForm.lastAutoAt ? (
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-muted">
               {t("backups.lastAuto", {
                 date: new Date(settingsForm.lastAutoAt).toLocaleString(locale)
               })}
@@ -312,7 +312,7 @@ export function InstanceBackupsPanel({
 
       {canEdit && bucket === "normal" ? (
         <form
-          className="flex flex-col gap-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200"
+          className="flex flex-col gap-3 rounded-2xl bg-surface/85 p-4 ring-1 ring-border"
           onSubmit={handleCreate}
         >
           <div className="grid gap-3 sm:grid-cols-2">
@@ -339,9 +339,9 @@ export function InstanceBackupsPanel({
         </form>
       ) : null}
 
-      <p className="text-sm text-stone-600">
+      <p className="text-sm text-muted">
         {t("backups.viewCurrent")}{" "}
-        <strong className="font-medium text-stone-800">
+        <strong className="font-medium text-foreground">
           {bucket === "normal"
             ? t("backups.viewNormal")
             : t("backups.viewPreRestore")}
@@ -351,7 +351,7 @@ export function InstanceBackupsPanel({
 
       <ul className="space-y-3">
         {activeList.length === 0 ? (
-          <li className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+          <li className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
             {bucket === "normal"
               ? t("backups.emptyNormal")
               : t("backups.emptyPreRestore")}
@@ -360,32 +360,32 @@ export function InstanceBackupsPanel({
         {activeList.map((backup) => (
           <li
             key={backup.id}
-            className="flex flex-col gap-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200"
+            className="flex flex-col gap-3 rounded-2xl bg-surface/85 p-4 ring-1 ring-border"
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="text-sm text-stone-700">
-                <p className="font-medium text-stone-900">
+              <div className="text-sm text-foreground">
+                <p className="font-medium text-foreground">
                   {backup.title || backup.fileName}
                 </p>
-                <p className="text-xs uppercase tracking-wide text-stone-500">
+                <p className="text-xs uppercase tracking-wide text-muted">
                   {kindLabel(backup.kind)}
                 </p>
                 <p>
                   {t("backups.weight")}{" "}
-                  <strong className="font-medium text-stone-900">
+                  <strong className="font-medium text-foreground">
                     {formatBytes(backup.sizeBytes)}
                   </strong>{" "}
                   · {new Date(backup.createdAt).toLocaleString(locale)}
                   {backup.createdByEmail ? ` · ${backup.createdByEmail}` : ""}
                 </p>
                 {backup.description ? (
-                  <p className="text-stone-500">{backup.description}</p>
+                  <p className="text-muted">{backup.description}</p>
                 ) : null}
-                <p className="text-xs text-stone-400">{backup.fileName}</p>
+                <p className="text-xs text-muted">{backup.fileName}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <a
-                  className="inline-flex items-center justify-center rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 ring-1 ring-stone-300 hover:bg-stone-50"
+                  className="inline-flex items-center justify-center rounded-lg bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground ring-1 ring-border hover:bg-surface-muted"
                   href={`${getApiBaseUrl()}/api/instances/${instanceId}/backups/${backup.id}/download`}
                 >
                   {t("backups.downloadZip")}
@@ -480,7 +480,7 @@ export function InstanceBackupsPanel({
             {editingId === backup.id && canEdit ? (
               <form
                 className={cn(
-                  "grid gap-3 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200 sm:grid-cols-[1fr_1fr_auto]"
+                  "grid gap-3 rounded-xl bg-surface-muted p-3 ring-1 ring-border sm:grid-cols-[1fr_1fr_auto]"
                 )}
                 onSubmit={(event) => {
                   event.preventDefault()

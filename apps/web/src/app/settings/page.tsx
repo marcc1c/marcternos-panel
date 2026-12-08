@@ -83,17 +83,17 @@ export default function SettingsPage() {
       description={t("settings.description")}
     >
       {!canView ? (
-        <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+        <p className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
           {t("settings.denied")}
         </p>
       ) : (
         <form
           onSubmit={(event) => void handleSave(event)}
-          className="max-w-xl space-y-4 rounded-2xl bg-white/85 p-5 ring-1 ring-stone-200"
+          className="max-w-xl space-y-4 rounded-2xl bg-surface/85 p-5 ring-1 ring-border"
         >
           {error ? (
             <p
-              className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800"
+              className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg"
               role="alert"
             >
               {error}
@@ -101,7 +101,7 @@ export default function SettingsPage() {
           ) : null}
           {success ? (
             <p
-              className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+              className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-fg"
               role="status"
             >
               {success}
@@ -184,7 +184,7 @@ export default function SettingsPage() {
               {t("settings.save")}
             </Button>
           ) : (
-            <p className="text-sm text-stone-500">{t("settings.readOnly")}</p>
+            <p className="text-sm text-muted">{t("settings.readOnly")}</p>
           )}
         </form>
       )}

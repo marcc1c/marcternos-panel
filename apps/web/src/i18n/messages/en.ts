@@ -34,6 +34,13 @@ export const en: Messages = {
     en: "English",
     switchTo: "Switch language"
   },
+  theme: {
+    label: "Theme",
+    dark: "Dark",
+    light: "Light",
+    switchTo: "Switch theme"
+  },
+
   meta: {
     description: "Self-hosted panel to manage Minecraft servers"
   },

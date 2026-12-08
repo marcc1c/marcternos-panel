@@ -29,11 +29,11 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const dims = sizeMap[size]
 
-  // Logo asset is white artwork — always sit it on a dark plate so it reads on light UI.
+  // Logo asset is white artwork — always sit it on a dark plate so it reads in both themes.
   const image = (
     <span
       className={cn(
-        "inline-flex items-center rounded-xl bg-zinc-950 shadow-sm ring-1 ring-zinc-800",
+        "inline-flex items-center rounded-xl bg-logo-plate shadow-sm ring-1 ring-logo-ring",
         dims.pad
       )}
     >
@@ -55,7 +55,7 @@ export function BrandLogo({
   return (
     <Link
       href={href}
-      className="inline-flex items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
+      className="inline-flex items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       aria-label="marcternos — inicio"
       tabIndex={0}
     >

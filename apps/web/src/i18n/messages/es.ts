@@ -32,6 +32,13 @@ export const es = {
     en: "English",
     switchTo: "Cambiar idioma"
   },
+  theme: {
+    label: "Tema",
+    dark: "Oscuro",
+    light: "Claro",
+    switchTo: "Cambiar tema"
+  },
+
   meta: {
     description: "Panel self-hosted para gestionar servidores Minecraft"
   },

@@ -341,13 +341,13 @@ export default function InstanceDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-medium text-emerald-800 hover:underline"
+            className="inline-flex items-center gap-2 text-sm font-medium text-accent-fg hover:underline"
           >
             <ArrowLeft className="size-4" aria-hidden />
             {t("instance.back")}
           </Link>
           {instance ? (
-            <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
               <StatusBadge status={instance.status} />
               <span>
                 {INSTANCE_SOFTWARE_LABELS[instance.software] ?? instance.software} ·{" "}
@@ -359,7 +359,7 @@ export default function InstanceDetailPage() {
 
         {error ? (
           <p
-            className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200"
+            className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg ring-1 ring-danger-fg/25"
             role="alert"
           >
             {error}
@@ -378,10 +378,10 @@ export default function InstanceDetailPage() {
               role="tab"
               aria-selected={tab === item.id}
               className={cn(
-                "rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40",
+                "rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                 tab === item.id
-                  ? "bg-emerald-700 text-white"
-                  : "bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-50"
+                  ? "bg-accent text-white"
+                  : "bg-surface text-foreground ring-1 ring-border hover:bg-surface-muted"
               )}
               onClick={() => setTab(item.id)}
             >
@@ -393,7 +393,7 @@ export default function InstanceDetailPage() {
         {tab === "console" ? (
           <section className="space-y-4" aria-label={t("instance.tabConsole")}>
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm text-stone-600">
+              <p className="text-sm text-muted">
                 {t("instance.logsMeta", {
                   source: logSource || t("common.emDash")
                 })}
@@ -410,7 +410,7 @@ export default function InstanceDetailPage() {
                 </Button>
               ) : null}
             </div>
-            <pre className="max-h-80 overflow-auto rounded-2xl bg-stone-900 p-4 font-mono text-xs leading-5 text-stone-100">
+            <pre className="max-h-80 overflow-auto rounded-2xl bg-zinc-950 p-4 font-mono text-xs leading-5 text-zinc-100">
               {logs.length > 0 ? logs.join("\n") : t("instance.noLogs")}
             </pre>
             {canWrite ? (
@@ -431,12 +431,12 @@ export default function InstanceDetailPage() {
                 </Button>
               </form>
             ) : (
-              <p className="text-sm text-stone-500">
+              <p className="text-sm text-muted">
                 {t("instance.consoleReadOnly")}
               </p>
             )}
             {commandOutput ? (
-              <pre className="rounded-xl bg-white p-3 text-sm text-stone-700 ring-1 ring-stone-200">
+              <pre className="rounded-xl bg-surface p-3 text-sm text-foreground ring-1 ring-border">
                 {commandOutput}
               </pre>
             ) : null}
@@ -446,14 +446,14 @@ export default function InstanceDetailPage() {
         {tab === "players" ? (
           <section className="space-y-5" aria-label={t("instance.tabPlayers")}>
             {!players ? (
-              <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+              <p className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
                 {t("instance.loadingPlayers")}
               </p>
             ) : null}
             {players ? (
               <>
                 <div className="flex items-center justify-between">
-                  <p className="text-sm text-stone-600">
+                  <p className="text-sm text-muted">
                     {t("instance.onlineVia", { source: players.onlineSource })}
                   </p>
                   <Button
@@ -478,10 +478,10 @@ export default function InstanceDetailPage() {
                   ).map(([title, list]) => (
                     <div
                       key={title}
-                      className="rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200"
+                      className="rounded-2xl bg-surface/85 p-4 ring-1 ring-border"
                     >
-                      <h2 className="font-medium text-stone-900">{title}</h2>
-                      <ul className="mt-2 space-y-1 text-sm text-stone-600">
+                      <h2 className="font-medium text-foreground">{title}</h2>
+                      <ul className="mt-2 space-y-1 text-sm text-muted">
                         {list.length === 0 ? (
                           <li>{t("common.emDash")}</li>
                         ) : null}
@@ -494,7 +494,7 @@ export default function InstanceDetailPage() {
                 </div>
 
                 {canEditPlayers ? (
-                  <div className="space-y-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200">
+                  <div className="space-y-3 rounded-2xl bg-surface/85 p-4 ring-1 ring-border">
                     <Field
                       label={t("instance.playerLabel")}
                       htmlFor="player-name"
@@ -591,7 +591,7 @@ export default function InstanceDetailPage() {
             className="space-y-4"
             aria-label={t("instance.tabProperties")}
           >
-            <p className="text-sm text-stone-600">
+            <p className="text-sm text-muted">
               {t("instance.propertiesHelp")}
             </p>
             <form
@@ -600,7 +600,7 @@ export default function InstanceDetailPage() {
             >
               <textarea
                 aria-label="server.properties"
-                className="min-h-72 w-full rounded-2xl border border-stone-300 bg-white p-4 font-mono text-xs leading-5 text-stone-800 outline-none focus:ring-2 focus:ring-emerald-600/40"
+                className="min-h-72 w-full rounded-2xl border border-border bg-surface p-4 font-mono text-xs leading-5 text-foreground outline-none focus:ring-2 focus:ring-accent/40"
                 value={propertiesText}
                 onChange={(event) => setPropertiesText(event.target.value)}
                 readOnly={!canEditProps}
@@ -610,13 +610,13 @@ export default function InstanceDetailPage() {
                   {t("instance.saveProperties")}
                 </Button>
               ) : (
-                <p className="text-sm text-stone-500">
+                <p className="text-sm text-muted">
                   {t("instance.noEditPermission")}
                 </p>
               )}
             </form>
             {Object.keys(properties).length === 0 ? (
-              <p className="text-sm text-stone-500">
+              <p className="text-sm text-muted">
                 {t("instance.noPropertiesYet")}
               </p>
             ) : null}
@@ -636,7 +636,7 @@ export default function InstanceDetailPage() {
             className="space-y-4"
             aria-label={t("instance.configSectionAria")}
           >
-            <p className="text-sm text-stone-600">{t("instance.configHelp")}</p>
+            <p className="text-sm text-muted">{t("instance.configHelp")}</p>
             {configNote ? (
               <p
                 className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-200"
@@ -647,7 +647,7 @@ export default function InstanceDetailPage() {
             ) : null}
             <form
               onSubmit={(event) => void handleSaveConfig(event)}
-              className="grid gap-4 rounded-2xl bg-white/85 p-5 ring-1 ring-stone-200 sm:grid-cols-2"
+              className="grid gap-4 rounded-2xl bg-surface/85 p-5 ring-1 ring-border sm:grid-cols-2"
             >
               <Field
                 label={t("common.name")}
@@ -754,7 +754,7 @@ export default function InstanceDetailPage() {
                   </Button>
                 </div>
               ) : (
-                <p className="sm:col-span-2 text-sm text-stone-500">
+                <p className="sm:col-span-2 text-sm text-muted">
                   {t("instance.noUpdatePermission")}
                 </p>
               )}

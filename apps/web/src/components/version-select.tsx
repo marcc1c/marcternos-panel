@@ -114,7 +114,7 @@ export function VersionSelect({
       {custom || !inList ? (
         <button
           type="button"
-          className="text-xs font-medium text-emerald-800 hover:underline"
+          className="text-xs font-medium text-accent-fg hover:underline"
           onClick={() => {
             setCustom(false)
             if (!versions.includes(value)) {

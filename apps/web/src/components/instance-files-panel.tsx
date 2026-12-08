@@ -192,7 +192,7 @@ export function InstanceFilesPanel({
   return (
     <section className="space-y-4" aria-label={t("files.aria")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted">
           /{currentPath || t("files.root")}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -229,7 +229,7 @@ export function InstanceFilesPanel({
               {t("files.createFolder")}
             </Button>
           </form>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium text-stone-800 ring-1 ring-stone-300 hover:bg-stone-50">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-surface px-3 py-2 text-sm font-medium text-foreground ring-1 ring-border hover:bg-surface-muted">
             <Upload className="size-4" aria-hidden />
             {t("files.uploadFile")}
             <input
@@ -241,9 +241,9 @@ export function InstanceFilesPanel({
         </div>
       ) : null}
 
-      <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white/85 ring-1 ring-stone-200">
+      <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-surface/85 ring-1 ring-border">
         {entries.length === 0 ? (
-          <li className="px-4 py-6 text-sm text-stone-500">{t("files.empty")}</li>
+          <li className="px-4 py-6 text-sm text-muted">{t("files.empty")}</li>
         ) : null}
         {entries.map((entry) => (
           <li
@@ -252,7 +252,7 @@ export function InstanceFilesPanel({
           >
             <button
               type="button"
-              className="inline-flex items-center gap-2 text-left text-sm font-medium text-stone-800 hover:underline"
+              className="inline-flex items-center gap-2 text-left text-sm font-medium text-foreground hover:underline"
               onClick={() =>
                 entry.type === "dir"
                   ? openDir(entry.name)
@@ -262,14 +262,14 @@ export function InstanceFilesPanel({
               {entry.type === "dir" ? (
                 <Folder className="size-4 text-amber-700" aria-hidden />
               ) : (
-                <FileText className="size-4 text-stone-500" aria-hidden />
+                <FileText className="size-4 text-muted" aria-hidden />
               )}
               {entry.name}
             </button>
-            <div className="flex items-center gap-2 text-xs text-stone-500">
+            <div className="flex items-center gap-2 text-xs text-muted">
               {entry.type === "file" ? (
                 <a
-                  className="font-medium text-emerald-800 hover:underline"
+                  className="font-medium text-accent-fg hover:underline"
                   href={`${getApiBaseUrl()}/api/instances/${instanceId}/files/download?path=${encodeURIComponent(
                     currentPath ? `${currentPath}/${entry.name}` : entry.name
                   )}`}
@@ -280,7 +280,7 @@ export function InstanceFilesPanel({
               {canManage ? (
                 <button
                   type="button"
-                  className="font-medium text-rose-700 hover:underline"
+                  className="font-medium text-danger-fg hover:underline"
                   onClick={() => void handleDelete(entry.name)}
                 >
                   {t("files.delete")}
@@ -294,7 +294,7 @@ export function InstanceFilesPanel({
       {editorPath ? (
         <form
           onSubmit={(event) => void saveFile(event)}
-          className="space-y-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200"
+          className="space-y-3 rounded-2xl bg-surface/85 p-4 ring-1 ring-border"
         >
           <Field
             label={t("files.editLabel", { path: editorPath })}
@@ -302,7 +302,7 @@ export function InstanceFilesPanel({
           >
             <textarea
               id="file-editor"
-              className="min-h-56 w-full rounded-xl border border-stone-300 bg-white p-3 font-mono text-xs leading-5 text-stone-800 outline-none focus:ring-2 focus:ring-emerald-600/40"
+              className="min-h-56 w-full rounded-xl border border-border bg-surface p-3 font-mono text-xs leading-5 text-foreground outline-none focus:ring-2 focus:ring-accent/40"
               value={editorContent}
               onChange={(event) => setEditorContent(event.target.value)}
               readOnly={!canManage}

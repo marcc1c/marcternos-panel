@@ -4,6 +4,8 @@ import { AuthProvider } from "@/lib/auth-context"
 import { getRequestLocale } from "@/i18n/get-request-locale"
 import { LocaleProvider } from "@/i18n/locale-provider"
 import { catalogs } from "@/i18n/messages"
+import { ThemeProvider } from "@/theme/theme-provider"
+import { themeBootScript } from "@/theme/theme-boot-script"
 import "./globals.css"
 
 const outfit = Outfit({
@@ -42,11 +44,18 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={locale}
+      data-theme="dark"
       className={`${outfit.variable} ${jetbrainsMono.variable} ${sora.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col text-stone-900">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
+      <body className="flex min-h-full flex-col bg-background text-foreground">
         <LocaleProvider initialLocale={locale}>
-          <AuthProvider>{children}</AuthProvider>
+          <ThemeProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </ThemeProvider>
         </LocaleProvider>
       </body>
     </html>

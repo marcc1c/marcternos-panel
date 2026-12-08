@@ -97,7 +97,7 @@ export function InstanceGamerulesPanel({
 
   if (loading) {
     return (
-      <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+      <p className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
         {t("gamerules.loading")}
       </p>
     )
@@ -106,7 +106,7 @@ export function InstanceGamerulesPanel({
   return (
     <section className="space-y-4" aria-label={t("gamerules.aria")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-stone-600">{t("gamerules.help")}</p>
+        <p className="text-sm text-muted">{t("gamerules.help")}</p>
         <Button
           size="sm"
           variant="secondary"
@@ -127,7 +127,7 @@ export function InstanceGamerulesPanel({
 
       <ul className="space-y-2">
         {filtered.length === 0 ? (
-          <li className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+          <li className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
             {t("gamerules.empty")}
           </li>
         ) : null}
@@ -136,9 +136,9 @@ export function InstanceGamerulesPanel({
           return (
             <li
               key={rule.name}
-              className="flex flex-col gap-2 rounded-xl bg-white/85 p-3 ring-1 ring-stone-200 sm:flex-row sm:items-center"
+              className="flex flex-col gap-2 rounded-xl bg-surface/85 p-3 ring-1 ring-border sm:flex-row sm:items-center"
             >
-              <code className="min-w-0 flex-1 text-sm text-stone-800">
+              <code className="min-w-0 flex-1 text-sm text-foreground">
                 {rule.name}
               </code>
               <Input

@@ -187,7 +187,7 @@ export default function ServersPage() {
     <AppShell title={t("servers.title")} description={t("servers.description")}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-muted">
             {instances.length === 0
               ? t("servers.emptyCount")
               : instances.length === 1
@@ -210,7 +210,7 @@ export default function ServersPage() {
 
         {formSuccess ? (
           <p
-            className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200"
+            className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-fg ring-1 ring-accent/30"
             role="status"
           >
             {formSuccess}
@@ -219,7 +219,7 @@ export default function ServersPage() {
 
         {listError ? (
           <p
-            className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200"
+            className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg ring-1 ring-danger-fg/25"
             role="alert"
           >
             {listError}
@@ -230,7 +230,7 @@ export default function ServersPage() {
           <form
             id="create-instance-form"
             onSubmit={(event) => void handleCreate(event)}
-            className="grid gap-4 rounded-2xl bg-white/80 p-5 ring-1 ring-stone-200 sm:grid-cols-2"
+            className="grid gap-4 rounded-2xl bg-surface/80 p-5 ring-1 ring-border sm:grid-cols-2"
             aria-label={t("servers.createFormAria")}
           >
             <Field
@@ -314,7 +314,7 @@ export default function ServersPage() {
 
             {formError ? (
               <p
-                className="sm:col-span-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200"
+                className="sm:col-span-2 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg ring-1 ring-danger-fg/25"
                 role="alert"
               >
                 {formError}
@@ -333,17 +333,17 @@ export default function ServersPage() {
 
         <section aria-label={t("servers.listAria")} className="space-y-3">
           {isLoadingList ? (
-            <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+            <p className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
               {t("servers.loading")}
             </p>
           ) : null}
 
           {!isLoadingList && instances.length === 0 ? (
-            <div className="rounded-2xl bg-white/70 px-5 py-10 text-center ring-1 ring-stone-200">
-              <p className="font-[family-name:var(--font-display)] text-xl text-stone-800">
+            <div className="rounded-2xl bg-surface/70 px-5 py-10 text-center ring-1 ring-border">
+              <p className="font-[family-name:var(--font-display)] text-xl text-foreground">
                 {t("servers.emptyTitle")}
               </p>
-              <p className="mt-2 text-sm text-stone-600">
+              <p className="mt-2 text-sm text-muted">
                 {canCreate
                   ? t("servers.emptyCanCreate")
                   : t("servers.emptyNoPermission")}
@@ -368,21 +368,21 @@ export default function ServersPage() {
               return (
                 <li
                   key={instance.id}
-                  className="flex flex-col gap-4 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-4 rounded-2xl bg-surface/85 p-4 ring-1 ring-border sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-semibold text-stone-900">
+                      <h2 className="text-lg font-semibold text-foreground">
                         <Link
                           href={`/servers/${instance.id}`}
-                          className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
+                          className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                         >
                           {instance.name}
                         </Link>
                       </h2>
                       <StatusBadge status={instance.status} />
                     </div>
-                    <p className="text-sm text-stone-600">
+                    <p className="text-sm text-muted">
                       {INSTANCE_SOFTWARE_LABELS[instance.software] ??
                         instance.software}{" "}
                       · {instance.version} · {instance.memory} ·{" "}
@@ -390,7 +390,7 @@ export default function ServersPage() {
                     </p>
                     <Link
                       href={`/servers/${instance.id}`}
-                      className="inline-block text-sm font-medium text-emerald-800 hover:underline"
+                      className="inline-block text-sm font-medium text-accent-fg hover:underline"
                     >
                       {t("servers.openDetail")}
                     </Link>
@@ -452,23 +452,23 @@ export default function ServersPage() {
 
         {deleteTarget ? (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-instance-title"
           >
-            <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-lg ring-1 ring-stone-200">
+            <div className="w-full max-w-md space-y-4 rounded-2xl bg-surface p-5 shadow-lg ring-1 ring-border">
               <h2
                 id="delete-instance-title"
-                className="font-[family-name:var(--font-display)] text-xl text-stone-900"
+                className="font-[family-name:var(--font-display)] text-xl text-foreground"
               >
                 {t("servers.deleteTitle", { name: deleteTarget.name })}
               </h2>
-              <p className="text-sm text-stone-600">{t("servers.deleteBody")}</p>
-              <label className="flex items-start gap-3 text-sm text-stone-700">
+              <p className="text-sm text-muted">{t("servers.deleteBody")}</p>
+              <label className="flex items-start gap-3 text-sm text-foreground">
                 <input
                   type="checkbox"
-                  className="mt-1 size-4 rounded border-stone-300"
+                  className="mt-1 size-4 rounded border-border"
                   checked={wipeData}
                   onChange={(event) => setWipeData(event.target.checked)}
                 />

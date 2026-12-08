@@ -1,21 +1,86 @@
 @import "tailwindcss";
 
-:root {
-  /* Domestic Minecraft panel — soft moss, warm stone, no purple glow */
-  --background: #f2f5ef;
-  --foreground: #1c1917;
-  --surface: #fbfcf8;
-  --surface-muted: #e6ebe0;
-  --accent: #047857;
-  --accent-soft: #d1fae5;
-  --accent-deep: #065f46;
-  --border-soft: #d6ddd0;
-  --brand-ink: #0f172a;
+/*
+  Marcternos v1 spirit (dark-first):
+  - canvas #020617 + soft blue/green radial glow
+  - glass slate cards, white/8% borders
+  - accent blue #3b82f6, muted #94a3b8, text #f8fafc
+*/
+
+:root,
+html[data-theme="dark"] {
+  --background: #020617;
+  --foreground: #f8fafc;
+  --surface: #0f172a;
+  --surface-muted: #1e293b;
+  --muted: #94a3b8;
+  --border: rgba(255, 255, 255, 0.08);
+  --accent: #3b82f6;
+  --accent-deep: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --accent-fg: #93c5fd;
+  --danger: #ef4444;
+  --danger-deep: #dc2626;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --danger-fg: #fecaca;
+  --success-soft: rgba(34, 197, 94, 0.14);
+  --success-fg: #86efac;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --warning-fg: #fcd34d;
+  --glow-a: rgba(59, 130, 246, 0.08);
+  --glow-b: rgba(34, 197, 94, 0.04);
+  --logo-plate: #020617;
+  --logo-ring: rgba(255, 255, 255, 0.1);
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --background: #f1f5f9;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --surface-muted: #e2e8f0;
+  --muted: #64748b;
+  --border: rgba(15, 23, 42, 0.12);
+  --accent: #2563eb;
+  --accent-deep: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.12);
+  --accent-fg: #1e40af;
+  --danger: #dc2626;
+  --danger-deep: #b91c1c;
+  --danger-soft: rgba(220, 38, 38, 0.12);
+  --danger-fg: #991b1b;
+  --success-soft: rgba(22, 163, 74, 0.12);
+  --success-fg: #166534;
+  --warning-soft: rgba(217, 119, 6, 0.14);
+  --warning-fg: #92400e;
+  --glow-a: rgba(37, 99, 235, 0.08);
+  --glow-b: rgba(15, 23, 42, 0.04);
+  --logo-plate: #020617;
+  --logo-ring: rgba(15, 23, 42, 0.2);
+  color-scheme: light;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+  --color-danger: var(--danger);
+  --color-danger-deep: var(--danger-deep);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-fg: var(--danger-fg);
+  --color-success-soft: var(--success-soft);
+  --color-success-fg: var(--success-fg);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-fg: var(--warning-fg);
+  --color-logo-plate: var(--logo-plate);
+  --color-logo-ring: var(--logo-ring);
   --font-sans: var(--font-outfit);
   --font-mono: var(--font-jetbrains-mono);
   --font-display: var(--font-display);
@@ -23,9 +88,10 @@
 
 body {
   background:
-    radial-gradient(ellipse 80% 50% at 8% -12%, #d5ebe0 0%, transparent 55%),
-    radial-gradient(ellipse 55% 40% at 100% 0%, #e2e8db 0%, transparent 50%),
+    radial-gradient(ellipse 80% 50% at 0% 0%, var(--glow-a) 0%, transparent 50%),
+    radial-gradient(ellipse 55% 40% at 100% 100%, var(--glow-b) 0%, transparent 50%),
     var(--background);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
   min-height: 100%;

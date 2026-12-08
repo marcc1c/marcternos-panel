@@ -7,6 +7,7 @@ import { PANEL_VERSION } from "@marcternos/shared"
 import { BrandLogo } from "@/components/brand-logo"
 import { LanguageSwitcher } from "@/i18n/language-switcher"
 import { useI18n } from "@/i18n/locale-provider"
+import { ThemeSwitcher } from "@/theme/theme-switcher"
 import { useAuth } from "@/lib/auth-context"
 import { canViewAudit, canViewSettings, canViewUsers } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
@@ -54,26 +55,27 @@ export function AppShell({ children, title, description }: AppShellProps) {
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="border-b border-stone-200/80 bg-[#f7faf6]/90 backdrop-blur">
+      <header className="border-b border-border bg-surface/90 backdrop-blur">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <BrandLogo size="md" priority />
-              <p className="text-sm text-stone-500">{t("shell.tagline")}</p>
+              <p className="text-sm text-muted">{t("shell.tagline")}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              <ThemeSwitcher />
               <LanguageSwitcher />
               {me ? (
                 <div className="flex items-center gap-3">
                   <div className="text-right text-sm">
-                    <p className="font-medium text-stone-800">{me.user.name}</p>
-                    <p className="text-stone-500">{me.user.email}</p>
+                    <p className="font-medium text-foreground">{me.user.name}</p>
+                    <p className="text-muted">{me.user.email}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => void signOut()}
-                    className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
+                    className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     aria-label={t("shell.signOutAria")}
                     tabIndex={0}
                   >
@@ -98,10 +100,10 @@ export function AppShell({ children, title, description }: AppShellProps) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40",
+                    "inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                     isActive
-                      ? "bg-emerald-700 text-white"
-                      : "bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-50"
+                      ? "bg-accent text-white"
+                      : "bg-surface text-muted ring-1 ring-border hover:bg-surface-muted hover:text-foreground"
                   )}
                   aria-current={isActive ? "page" : undefined}
                 >
@@ -116,16 +118,16 @@ export function AppShell({ children, title, description }: AppShellProps) {
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
         <div className="space-y-1">
-          <h1 className="font-[family-name:var(--font-display)] text-3xl tracking-tight text-stone-900">
+          <h1 className="font-[family-name:var(--font-display)] text-3xl tracking-tight text-foreground">
             {title}
           </h1>
           {description ? (
-            <p className="max-w-2xl text-stone-600">{description}</p>
+            <p className="max-w-2xl text-muted">{description}</p>
           ) : null}
         </div>
 
         {isLoading ? (
-          <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+          <p className="rounded-2xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
             {t("shell.loadingSession")}
           </p>
         ) : (
@@ -133,10 +135,10 @@ export function AppShell({ children, title, description }: AppShellProps) {
         )}
       </main>
 
-      <footer className="mt-auto border-t border-stone-200 bg-[#eef2eb] px-4 py-4 sm:px-6">
+      <footer className="mt-auto border-t border-border bg-surface-muted/60 px-4 py-4 sm:px-6">
         <div className="mx-auto flex w-full max-w-5xl flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
           <BrandLogo href={false} size="sm" className="opacity-90" />
-          <p className="text-sm text-stone-500">v{PANEL_VERSION}</p>
+          <p className="text-sm text-muted">v{PANEL_VERSION}</p>
         </div>
       </footer>
     </div>

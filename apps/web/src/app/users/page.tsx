@@ -299,7 +299,7 @@ export default function UsersPage() {
     <AppShell title={t("users.title")} description={t("users.description")}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-muted">
             {users.length === 0
               ? t("users.emptyCount")
               : users.length === 1
@@ -330,7 +330,7 @@ export default function UsersPage() {
 
         {formSuccess ? (
           <p
-            className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200"
+            className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-fg ring-1 ring-accent/30"
             role="status"
           >
             {formSuccess}
@@ -339,7 +339,7 @@ export default function UsersPage() {
 
         {listError ? (
           <p
-            className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200"
+            className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg ring-1 ring-danger-fg/25"
             role="alert"
           >
             {listError}
@@ -350,10 +350,10 @@ export default function UsersPage() {
           <form
             id="user-form"
             onSubmit={(event) => void handleSubmit(event)}
-            className="space-y-4 rounded-2xl bg-white/80 p-5 ring-1 ring-stone-200"
+            className="space-y-4 rounded-2xl bg-surface/80 p-5 ring-1 ring-border"
             aria-label={editingId ? t("users.editAria") : t("users.createAria")}
           >
-            <h2 className="font-[family-name:var(--font-display)] text-xl text-stone-900">
+            <h2 className="font-[family-name:var(--font-display)] text-xl text-foreground">
               {editingId ? t("users.editTitle") : t("users.newTitle")}
             </h2>
 
@@ -402,7 +402,7 @@ export default function UsersPage() {
             </div>
 
             <fieldset className="space-y-3">
-              <legend className="text-sm font-medium text-stone-700">
+              <legend className="text-sm font-medium text-foreground">
                 {t("users.assignHow")}
               </legend>
               <div className="flex flex-wrap gap-2">
@@ -453,7 +453,7 @@ export default function UsersPage() {
               </Field>
             ) : (
               <div className="space-y-4">
-                <div className="grid gap-3 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200 sm:grid-cols-4">
+                <div className="grid gap-3 rounded-xl bg-surface-muted p-3 ring-1 ring-border sm:grid-cols-4">
                   <Field
                     label={t("users.permission")}
                     htmlFor="add-perm"
@@ -532,18 +532,18 @@ export default function UsersPage() {
 
                 <ul className="space-y-2">
                   {draftGrants.length === 0 ? (
-                    <li className="text-sm text-stone-500">
+                    <li className="text-sm text-muted">
                       {t("users.noGrants")}
                     </li>
                   ) : null}
                   {draftGrants.map((grant) => (
                     <li
                       key={grantKey(grant)}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-sm ring-1 ring-stone-200"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-border"
                     >
-                      <span className="font-mono text-xs text-stone-800">
+                      <span className="font-mono text-xs text-foreground">
                         {grant.permission}
-                        <span className="text-stone-500">
+                        <span className="text-muted">
                           {" "}
                           ·{" "}
                           {grant.scopeType === "global"
@@ -570,7 +570,7 @@ export default function UsersPage() {
               </div>
             )}
 
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-muted">
               {mode === "preset"
                 ? t("users.presetSummary", {
                     preset: PRESET_LABELS[rolePreset],
@@ -583,7 +583,7 @@ export default function UsersPage() {
 
             {formError ? (
               <p
-                className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200"
+                className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg ring-1 ring-danger-fg/25"
                 role="alert"
               >
                 {formError}
@@ -616,14 +616,14 @@ export default function UsersPage() {
 
         <section aria-label={t("users.listAria")} className="space-y-3">
           {isLoadingList ? (
-            <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+            <p className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
               {t("users.loading")}
             </p>
           ) : null}
 
           {!isLoadingList && users.length === 0 ? (
-            <div className="rounded-2xl bg-white/70 px-5 py-10 text-center ring-1 ring-stone-200">
-              <p className="font-[family-name:var(--font-display)] text-xl text-stone-800">
+            <div className="rounded-2xl bg-surface/70 px-5 py-10 text-center ring-1 ring-border">
+              <p className="font-[family-name:var(--font-display)] text-xl text-foreground">
                 {t("users.emptyTitle")}
               </p>
             </div>
@@ -638,22 +638,22 @@ export default function UsersPage() {
               return (
                 <li
                   key={user.id}
-                  className="rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200"
+                  className="rounded-2xl bg-surface/85 p-4 ring-1 ring-border"
                 >
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                      <h2 className="text-lg font-semibold text-stone-900">
+                      <h2 className="text-lg font-semibold text-foreground">
                         {user.name || user.email}
                       </h2>
-                      <p className="text-sm text-stone-600">{user.email}</p>
+                      <p className="text-sm text-muted">{user.email}</p>
                     </div>
-                    <span className="inline-flex w-fit rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">
+                    <span className="inline-flex w-fit rounded-md bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent-fg ring-1 ring-accent/30">
                       {user.rolePreset
                         ? PRESET_LABELS[user.rolePreset]
                         : t("common.custom")}
                     </span>
                   </div>
-                  <p className="mt-3 text-xs text-stone-500">
+                  <p className="mt-3 text-xs text-muted">
                     {permCount === 1
                       ? t("users.permissionsOne", { count: permCount })
                       : t("users.permissionsMany", { count: permCount })}
@@ -671,7 +671,7 @@ export default function UsersPage() {
                       : ""}
                   </p>
                   {scoped.length > 0 ? (
-                    <ul className="mt-2 space-y-1 text-xs text-stone-600">
+                    <ul className="mt-2 space-y-1 text-xs text-muted">
                       {scoped.slice(0, 6).map((grant) => (
                         <li key={grantKey(grant)} className="font-mono">
                           {grant.permission}@

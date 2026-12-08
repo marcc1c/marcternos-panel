@@ -25,7 +25,7 @@ export function LanguageSwitcher({
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white p-1",
+        "inline-flex items-center gap-1 rounded-lg border border-border bg-surface p-1",
         className
       )}
       role="group"
@@ -42,10 +42,10 @@ export function LanguageSwitcher({
             type="button"
             onClick={() => handleSelect(code)}
             className={cn(
-              "rounded-md px-2.5 py-1.5 text-xs font-medium uppercase tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40",
+              "rounded-md px-2.5 py-1.5 text-xs font-medium uppercase tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
               isActive
-                ? "bg-emerald-700 text-white"
-                : "text-stone-600 hover:bg-stone-50"
+                ? "bg-accent text-white"
+                : "text-muted hover:bg-surface-muted hover:text-foreground"
             )}
             aria-pressed={isActive}
             aria-label={t(`language.${code}`)}

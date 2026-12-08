@@ -114,7 +114,7 @@ export function InstanceAddonsPanel({
 
   if (!data) {
     return (
-      <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+      <p className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
         {t("addons.loading")}
       </p>
     )
@@ -122,7 +122,7 @@ export function InstanceAddonsPanel({
 
   if (data.kind === "none") {
     return (
-      <p className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+      <p className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
         {data.message ?? t("addons.none")}
       </p>
     )
@@ -131,7 +131,7 @@ export function InstanceAddonsPanel({
   return (
     <section className="space-y-4" aria-label={t("addons.aria")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-muted">
           {t("addons.folderHelp", { kind: data.kind })}
         </p>
         <Button
@@ -148,14 +148,14 @@ export function InstanceAddonsPanel({
       {canManage ? (
         <form
           onSubmit={(event) => void handleUpload(event)}
-          className="flex flex-col gap-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200 sm:flex-row sm:items-center"
+          className="flex flex-col gap-3 rounded-2xl bg-surface/85 p-4 ring-1 ring-border sm:flex-row sm:items-center"
         >
           <input
             name="addon"
             type="file"
             accept=".jar,.zip"
             aria-label={t("addons.fileAria")}
-            className="flex-1 text-sm text-stone-700 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-700 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white"
+            className="flex-1 text-sm text-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white"
           />
           <Button type="submit" disabled={busy}>
             <Upload className="size-4" aria-hidden />
@@ -166,18 +166,18 @@ export function InstanceAddonsPanel({
 
       <ul className="space-y-2">
         {data.entries.length === 0 ? (
-          <li className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+          <li className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
             {t("addons.empty", { kind: data.kind })}
           </li>
         ) : null}
         {data.entries.map((entry) => (
           <li
             key={entry.name}
-            className="flex items-center justify-between gap-3 rounded-xl bg-white/85 px-4 py-3 text-sm ring-1 ring-stone-200"
+            className="flex items-center justify-between gap-3 rounded-xl bg-surface/85 px-4 py-3 text-sm ring-1 ring-border"
           >
             <div>
-              <p className="font-medium text-stone-900">{entry.name}</p>
-              <p className="text-stone-500">
+              <p className="font-medium text-foreground">{entry.name}</p>
+              <p className="text-muted">
                 {(entry.size / 1024).toFixed(1)} KB ·{" "}
                 {new Date(entry.mtime).toLocaleString(locale)}
               </p>
