@@ -40,9 +40,9 @@ Edita al menos:
 
 Defaults útiles ya en `.env.example`:
 
-- `NEXT_PUBLIC_API_URL=` (vacío → same-origin `/api`)
+- `NEXT_PUBLIC_API_URL=` (vacío → same-origin `/api`; **debe quedarse vacío** en Docker/NAS)
 - `API_BASE_URL=http://localhost:3847` (Better Auth / cookies)
-- `API_INTERNAL_URL=http://localhost:3848` (proxy Next → API)
+- `API_INTERNAL_URL=http://api:3848` (Docker/NAS). En dev local con API en host: `http://localhost:3848`
 
 ```bash
 pnpm install
@@ -79,7 +79,8 @@ En `/volume1/docker/marcternos`:
 cp .env.example .env
 # Edita OWNER_*, AUTH_SECRET, POSTGRES_PASSWORD, BASE_URL=http://<IP-NAS>:3847
 # API_BASE_URL debe coincidir con BASE_URL
-# API_INTERNAL_URL=http://api:3848  (ya default en compose para el servicio web)
+# API_INTERNAL_URL=http://api:3848 (NO uses la IP del NAS; rompe el proxy in-container)
+# NEXT_PUBLIC_API_URL vacío
 
 docker compose up -d --build
 ```
@@ -133,7 +134,11 @@ Orden recomendado:
 5. **URLs públicas**
    - `BASE_URL` y `API_BASE_URL` = `http://<IP-NAS>:3847` (mismo origen que el navegador)
    - `API_INTERNAL_URL=http://api:3848` (solo red Docker, servicio `web`)
+   - `NEXT_PUBLIC_API_URL` vacío
    - Tras cambiar `.env`: `docker compose up -d api web`
+6. **Proxy `fetch failed`** — si en logs de `web` aparece error de proxy/`fetch failed` al llamar a la API:
+   - Causa típica: `.env` con `API_INTERNAL_URL=http://<IP-NAS>:3848` (IP del host). Desde dentro del contenedor `web` eso no es la API de compose.
+   - Fix: `API_INTERNAL_URL=http://api:3848`, deja `NEXT_PUBLIC_API_URL` vacío, `docker compose up -d web`
 
 ## Softwares soportados (create)
 
