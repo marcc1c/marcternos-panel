@@ -17,3 +17,10 @@ export {
   type PermissionScopeType,
   type RolePreset
 } from "./permissions.js"
+export {
+  PROTECTED_ROOT_ENTRIES,
+  PROTECTED_ROOT_FOLDERS,
+  USER_MANAGED_DIRS,
+  isPathProtected,
+  normalizeRelativePath
+} from "./file-protection.js"

@@ -12,6 +12,7 @@ import { createRequire } from "node:module"
 import path from "node:path"
 import { PassThrough } from "node:stream"
 import { pipeline } from "node:stream/promises"
+import { isPathProtected } from "@marcternos/shared"
 import { eq } from "drizzle-orm"
 import type { Db } from "../db/index.js"
 import { instances } from "../db/schema.js"
@@ -20,8 +21,14 @@ import {
   ensureInstanceDataDir,
   ensureMcWritable
 } from "../lib/instance-data-dir.js"
-import { notFound, validation } from "../lib/errors.js"
+import { forbidden, notFound, validation } from "../lib/errors.js"
 import { resolveUnderRoot, toRelativePosix } from "../lib/safe-path.js"
+
+function assertMutablePath(relativePath: string, action: string) {
+  if (isPathProtected(relativePath)) {
+    throw forbidden(`Protected system path — cannot ${action}`)
+  }
+}
 
 // archiver is CJS; default ESM import breaks under Node 22 + "type": "module"
 const require = createRequire(import.meta.url)
@@ -61,15 +68,18 @@ export async function listFiles(
   }
 
   const names = await readdir(target)
+  const parentRel = toRelativePosix(root, target)
   const entries = []
   for (const name of names) {
     const full = path.join(target, name)
     const entryStat = await stat(full)
+    const entryRel = parentRel ? `${parentRel}/${name}` : name
     entries.push({
       name,
       type: entryStat.isDirectory() ? ("dir" as const) : ("file" as const),
       size: entryStat.isFile() ? entryStat.size : 0,
-      mtime: entryStat.mtime.toISOString()
+      mtime: entryStat.mtime.toISOString(),
+      protected: isPathProtected(entryRel)
     })
   }
 
@@ -141,6 +151,7 @@ export async function createDirectory(
   relativePath: string
 ) {
   await requireInstance(db, instanceId)
+  assertMutablePath(relativePath, "create here")
   const root = rootFor(env, instanceId)
   await ensureInstanceDataDir(root)
   const target = resolveUnderRoot(root, relativePath)
@@ -159,6 +170,7 @@ export async function deletePath(
   if (!relativePath || relativePath === "." || relativePath === "/") {
     throw validation("Cannot delete instance root")
   }
+  assertMutablePath(relativePath, "delete")
   const root = rootFor(env, instanceId)
   const target = resolveUnderRoot(root, relativePath)
   await rm(target, { recursive: true, force: true })
@@ -201,12 +213,12 @@ export async function saveUpload(
   const root = rootFor(env, instanceId)
   await ensureInstanceDataDir(root)
   const dir = resolveUnderRoot(root, directoryRelative || "")
+  const dirRel = toRelativePosix(root, dir)
+  const targetRel = dirRel ? `${dirRel}/${safeName}` : safeName
+  assertMutablePath(targetRel, "upload here")
   await mkdir(dir, { recursive: true })
   await ensureMcWritable(dir)
-  const target = resolveUnderRoot(root, path.posix.join(
-    toRelativePosix(root, dir),
-    safeName
-  ))
+  const target = resolveUnderRoot(root, targetRel)
   await pipeline(fileStream, createWriteStream(target))
   await ensureMcWritable(target)
   const info = await stat(target)
@@ -239,6 +251,7 @@ export async function renamePath(
   if (!fromRelative || fromRelative === "." || fromRelative === "/") {
     throw validation("Cannot rename instance root")
   }
+  assertMutablePath(fromRelative, "rename")
 
   const root = rootFor(env, instanceId)
   const fromAbs = resolveUnderRoot(root, fromRelative)
@@ -250,6 +263,7 @@ export async function renamePath(
   const newBase = assertSafeBaseName(toName)
   const parentRel = toRelativePosix(root, path.dirname(fromAbs))
   const toRel = parentRel ? `${parentRel}/${newBase}` : newBase
+  assertMutablePath(toRel, "rename to")
   const toAbs = resolveUnderRoot(root, toRel)
 
   if (fromAbs === toAbs) {

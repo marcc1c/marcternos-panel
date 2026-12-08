@@ -361,7 +361,15 @@ export const en: Messages = {
     filterAria: "Filter gamerules",
     filterPlaceholder: "Filter (keepInventory, mobGriefing…)",
     empty: "No results.",
-    valueAria: "Value for {name}"
+    valueAria: "Value for {name}",
+    apply: "OK",
+    applied: "Applied: {name}",
+    catPlayers: "Players",
+    catCombat: "Combat & difficulty",
+    catWorld: "World",
+    catMobs: "Mobs",
+    catDrops: "Drops & crafting",
+    catOther: "Other"
   },
   addons: {
     aria: "Addons",
@@ -402,10 +410,16 @@ export const en: Messages = {
     deleteError: "Could not delete",
     mkdirError: "Could not create folder",
     uploadError: "Upload failed",
-    confirmDelete: "Delete «{path}»?"
+    confirmDelete: "Delete «{path}»?",
+    protectedBadge: "System file or folder",
+    protectedShort: "System",
+    protectedDelete: "This system file cannot be deleted",
+    protectedRename: "This system file cannot be renamed",
+    protectedFolderHint:
+      "Protected folder: you can browse and download, but not upload, rename, or delete."
   },
   properties: {
-    help: "Typed form by sections. Raw editor is secondary for advanced keys.",
+    help: "Classic-style sections. Raw editor stays available for advanced keys.",
     saved: "Typed properties saved. A server restart may be required.",
     savedRaw: "server.properties saved (raw).",
     saveTyped: "Save properties",

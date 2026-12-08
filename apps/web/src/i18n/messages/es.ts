@@ -360,7 +360,15 @@ export const es = {
     filterAria: "Filtrar gamerules",
     filterPlaceholder: "Filtrar (keepInventory, mobGriefing…)",
     empty: "Sin resultados.",
-    valueAria: "Valor de {name}"
+    valueAria: "Valor de {name}",
+    apply: "OK",
+    applied: "Aplicado: {name}",
+    catPlayers: "Jugadores",
+    catCombat: "Combate y dificultad",
+    catWorld: "Mundo",
+    catMobs: "Mobs",
+    catDrops: "Drops y crafting",
+    catOther: "Otras"
   },
   addons: {
     aria: "Addons",
@@ -402,10 +410,16 @@ export const es = {
     deleteError: "No se pudo borrar",
     mkdirError: "No se pudo crear carpeta",
     uploadError: "Upload fallido",
-    confirmDelete: "¿Borrar «{path}»?"
+    confirmDelete: "¿Borrar «{path}»?",
+    protectedBadge: "Archivo o carpeta del sistema",
+    protectedShort: "Sistema",
+    protectedDelete: "Este archivo del sistema no se puede eliminar",
+    protectedRename: "Este archivo del sistema no se puede renombrar",
+    protectedFolderHint:
+      "Carpeta protegida: puedes explorar y descargar, pero no subir, renombrar ni borrar."
   },
   properties: {
-    help: "Formulario tipado por secciones. El editor raw queda como secundario para claves avanzadas.",
+    help: "Secciones al estilo del panel clásico. El editor raw sigue disponible para claves avanzadas.",
     saved: "Propiedades tipadas guardadas. Puede hacer falta reiniciar el servidor.",
     savedRaw: "server.properties guardado (raw).",
     saveTyped: "Guardar propiedades",

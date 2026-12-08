@@ -259,6 +259,7 @@ export interface FileEntry {
   type: "file" | "dir"
   size: number
   mtime: string
+  protected?: boolean
 }
 
 export interface FilesListResponse {

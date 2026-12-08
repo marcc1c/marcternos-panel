@@ -8,11 +8,13 @@ import {
   useMemo,
   useState
 } from "react"
+import { isPathProtected } from "@marcternos/shared"
 import {
   Archive,
   ChevronRight,
   FileText,
   Folder,
+  Lock,
   Pencil,
   RefreshCw,
   Upload
@@ -54,6 +56,10 @@ export function InstanceFilesPanel({
     }
     return currentPath.split("/").filter(Boolean)
   }, [currentPath])
+
+  const currentPathProtected = currentPath
+    ? isPathProtected(currentPath)
+    : false
 
   const load = useCallback(
     async (pathToLoad: string) => {
@@ -131,6 +137,10 @@ export function InstanceFilesPanel({
       return
     }
     const target = joinPath(currentPath, name)
+    if (isPathProtected(target)) {
+      onError(t("files.protectedDelete"))
+      return
+    }
     if (!window.confirm(t("files.confirmDelete", { path: target }))) {
       return
     }
@@ -204,6 +214,11 @@ export function InstanceFilesPanel({
   }
 
   const startRename = (name: string) => {
+    const target = joinPath(currentPath, name)
+    if (isPathProtected(target)) {
+      onError(t("files.protectedRename"))
+      return
+    }
     setRenaming(name)
     setRenameValue(name)
   }
@@ -214,6 +229,10 @@ export function InstanceFilesPanel({
       return
     }
     const fromPath = joinPath(currentPath, renaming)
+    if (isPathProtected(fromPath)) {
+      onError(t("files.protectedRename"))
+      return
+    }
     setBusy(true)
     onError(null)
     try {
@@ -303,7 +322,7 @@ export function InstanceFilesPanel({
         </div>
       </div>
 
-      {canManage ? (
+      {canManage && !currentPathProtected ? (
         <div className="flex flex-wrap gap-3">
           <form onSubmit={(event) => void handleMkdir(event)} className="flex gap-2">
             <Input
@@ -326,6 +345,12 @@ export function InstanceFilesPanel({
             />
           </label>
         </div>
+      ) : null}
+
+      {canManage && currentPathProtected ? (
+        <p className="rounded-xl bg-surface-muted/50 px-3 py-2 text-sm text-muted ring-1 ring-border">
+          {t("files.protectedFolderHint")}
+        </p>
       ) : null}
 
       {renaming ? (
@@ -365,6 +390,8 @@ export function InstanceFilesPanel({
         ) : null}
         {entries.map((entry) => {
           const entryPath = joinPath(currentPath, entry.name)
+          const protectedEntry =
+            entry.protected === true || isPathProtected(entryPath)
           return (
             <li
               key={entry.name}
@@ -385,6 +412,12 @@ export function InstanceFilesPanel({
                   <FileText className="size-4 text-muted" aria-hidden />
                 )}
                 {entry.name}
+                {protectedEntry ? (
+                  <Lock
+                    className="size-3.5 text-muted"
+                    aria-label={t("files.protectedBadge")}
+                  />
+                ) : null}
               </button>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                 {entry.type === "file" ? (
@@ -404,7 +437,7 @@ export function InstanceFilesPanel({
                     {t("files.zip")}
                   </a>
                 )}
-                {canManage ? (
+                {canManage && !protectedEntry ? (
                   <>
                     <button
                       type="button"
@@ -422,6 +455,15 @@ export function InstanceFilesPanel({
                       {t("files.delete")}
                     </button>
                   </>
+                ) : null}
+                {canManage && protectedEntry ? (
+                  <span
+                    className="inline-flex items-center gap-1 text-muted"
+                    title={t("files.protectedBadge")}
+                  >
+                    <Lock className="size-3.5" aria-hidden />
+                    {t("files.protectedShort")}
+                  </span>
                 ) : null}
               </div>
             </li>

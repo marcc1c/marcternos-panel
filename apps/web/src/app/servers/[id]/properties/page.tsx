@@ -1,9 +1,10 @@
 "use client"
 
 import { FormEvent, useEffect, useMemo, useState } from "react"
+import { Code2, Globe2, Mountain, Save, Swords } from "lucide-react"
 import { useInstance } from "@/components/instance-provider"
 import { Button } from "@/components/ui/button"
-import { Field, Input, Select } from "@/components/ui/field"
+import { Input, Select } from "@/components/ui/field"
 import { useI18n } from "@/i18n/locale-provider"
 import { apiFetch } from "@/lib/api"
 import {
@@ -14,6 +15,12 @@ import {
   type PropertyFieldDef
 } from "@/lib/server-properties-schema"
 import type { PropertiesResponse } from "@/lib/types"
+
+const SECTION_ICONS: Record<string, typeof Swords> = {
+  gameplay: Swords,
+  world: Mountain,
+  network: Globe2
+}
 
 export default function InstancePropertiesPage() {
   const { t } = useI18n()
@@ -112,7 +119,6 @@ export default function InstancePropertiesPage() {
     setSavedNote(null)
     try {
       const parsed = parsePropertiesText(propertiesText)
-      // Replace semantics: null-out keys that disappeared from the textarea
       const removals: Record<string, null> = {}
       for (const key of Object.keys(properties)) {
         if (!(key in parsed)) {
@@ -139,65 +145,84 @@ export default function InstancePropertiesPage() {
 
   const renderField = (field: PropertyFieldDef) => {
     const value = getFieldValue(field)
-    const label = t(field.labelKey)
+    const friendly = t(field.labelKey)
     const hint = field.hintKey ? t(field.hintKey) : undefined
     const id = `prop-${field.key}`
 
     if (field.type === "boolean") {
       return (
-        <label
+        <div
           key={field.key}
-          className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-surface/50 px-4 py-3"
+          className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface-muted/30 px-4 py-3"
         >
-          <span>
-            <span className="block text-sm font-medium text-foreground">
-              {label}
-            </span>
-            {hint ? (
-              <span className="block text-xs text-muted">{hint}</span>
-            ) : null}
-          </span>
+          <div className="min-w-0">
+            <label htmlFor={id} className="block font-mono text-sm font-semibold text-foreground">
+              {field.key}
+            </label>
+            <p className="text-xs text-muted">{friendly}</p>
+            {hint ? <p className="mt-0.5 text-xs text-muted/80">{hint}</p> : null}
+          </div>
           <input
             id={id}
             type="checkbox"
-            className="size-4 accent-[var(--accent)]"
+            className="size-4 shrink-0 accent-[var(--accent)]"
             checked={value === "true"}
             disabled={!canEditProps || busy}
             onChange={(event) =>
               setFieldValue(field.key, event.target.checked ? "true" : "false")
             }
           />
-        </label>
+        </div>
       )
     }
 
     if (field.type === "select" && field.options) {
       const known = field.options.some((option) => option.value === value)
       return (
-        <Field key={field.key} label={label} htmlFor={id} hint={hint}>
+        <div
+          key={field.key}
+          className="flex flex-col gap-2 rounded-xl border border-border bg-surface-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="min-w-0">
+            <label htmlFor={id} className="block font-mono text-sm font-semibold text-foreground">
+              {field.key}
+            </label>
+            <p className="text-xs text-muted">{friendly}</p>
+            {hint ? <p className="mt-0.5 text-xs text-muted/80">{hint}</p> : null}
+          </div>
           <Select
             id={id}
+            className="sm:max-w-52"
             value={known ? value : value || field.options[0]?.value || ""}
             disabled={!canEditProps || busy}
             onChange={(event) => setFieldValue(field.key, event.target.value)}
           >
-            {!known && value ? (
-              <option value={value}>{value}</option>
-            ) : null}
+            {!known && value ? <option value={value}>{value}</option> : null}
             {field.options.map((option) => (
               <option key={option.value} value={option.value}>
                 {t(option.labelKey)}
               </option>
             ))}
           </Select>
-        </Field>
+        </div>
       )
     }
 
     return (
-      <Field key={field.key} label={label} htmlFor={id} hint={hint}>
+      <div
+        key={field.key}
+        className="flex flex-col gap-2 rounded-xl border border-border bg-surface-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="min-w-0">
+          <label htmlFor={id} className="block font-mono text-sm font-semibold text-foreground">
+            {field.key}
+          </label>
+          <p className="text-xs text-muted">{friendly}</p>
+          {hint ? <p className="mt-0.5 text-xs text-muted/80">{hint}</p> : null}
+        </div>
         <Input
           id={id}
+          className={field.key === "motd" ? "sm:max-w-md" : "sm:max-w-40"}
           type={field.type === "number" ? "number" : "text"}
           min={field.min}
           max={field.max}
@@ -205,12 +230,12 @@ export default function InstancePropertiesPage() {
           disabled={!canEditProps || busy}
           onChange={(event) => setFieldValue(field.key, event.target.value)}
         />
-      </Field>
+      </div>
     )
   }
 
   return (
-    <section className="space-y-6" aria-label={t("instance.tabProperties")}>
+    <section className="relative space-y-6 pb-24" aria-label={t("instance.tabProperties")}>
       <p className="text-sm text-muted">{t("properties.help")}</p>
 
       {savedNote ? (
@@ -222,31 +247,28 @@ export default function InstancePropertiesPage() {
         </p>
       ) : null}
 
-      <form
-        onSubmit={(event) => void handleSaveTyped(event)}
-        className="space-y-5"
-      >
-        {PROPERTY_SECTIONS.map((section) => (
-          <div key={section.id} className="glass-card space-y-4 rounded-2xl p-5">
-            <h2 className="font-[family-name:var(--font-display)] text-lg text-foreground">
-              {t(section.titleKey)}
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {section.fields.map((field) => (
-                <div
-                  key={field.key}
-                  className={
-                    field.type === "boolean" || field.key === "motd"
-                      ? "sm:col-span-2"
-                      : undefined
-                  }
-                >
-                  {renderField(field)}
+      <form onSubmit={(event) => void handleSaveTyped(event)} className="space-y-5">
+        <div className="grid gap-5 xl:grid-cols-2">
+          {PROPERTY_SECTIONS.map((section) => {
+            const Icon = SECTION_ICONS[section.id] ?? Globe2
+            return (
+              <article
+                key={section.id}
+                className="glass-card overflow-hidden rounded-2xl"
+              >
+                <header className="flex items-center gap-3 border-b border-border bg-surface-muted/40 px-5 py-3.5">
+                  <Icon className="size-4 text-accent" aria-hidden />
+                  <h2 className="text-sm font-bold tracking-wide text-foreground uppercase">
+                    {t(section.titleKey)}
+                  </h2>
+                </header>
+                <div className="space-y-2.5 p-4">
+                  {section.fields.map((field) => renderField(field))}
                 </div>
-              ))}
-            </div>
-          </div>
-        ))}
+              </article>
+            )
+          })}
+        </div>
 
         {unknownKeys.length > 0 ? (
           <p className="text-sm text-muted">
@@ -254,20 +276,32 @@ export default function InstancePropertiesPage() {
           </p>
         ) : null}
 
-        {canEditProps ? (
-          <Button type="submit" disabled={busy}>
-            {t("properties.saveTyped")}
-          </Button>
-        ) : (
+        {!canEditProps ? (
           <p className="text-sm text-muted">{t("instance.noEditPermission")}</p>
-        )}
+        ) : null}
+
+        {canEditProps ? (
+          <div className="pointer-events-none fixed inset-x-0 bottom-6 z-20 flex justify-end px-4 sm:px-8">
+            <Button
+              type="submit"
+              disabled={busy}
+              className="pointer-events-auto shadow-lg shadow-black/30"
+            >
+              <Save className="size-4" aria-hidden />
+              {t("properties.saveTyped")}
+            </Button>
+          </div>
+        ) : null}
       </form>
 
       <div className="glass-card space-y-3 rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-[family-name:var(--font-display)] text-lg text-foreground">
-            {t("properties.rawTitle")}
-          </h2>
+          <div className="flex items-center gap-2">
+            <Code2 className="size-4 text-muted" aria-hidden />
+            <h2 className="font-[family-name:var(--font-display)] text-lg text-foreground">
+              {t("properties.rawTitle")}
+            </h2>
+          </div>
           <Button
             type="button"
             size="sm"
