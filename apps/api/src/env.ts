@@ -46,11 +46,14 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   return cached
 }
 
-/** Public API origin used by Better Auth (cookies / absolute URLs). */
+/**
+ * Public origin used by Better Auth for cookies / absolute URLs.
+ * Default = panel BASE_URL so same-origin Next proxy (/api → API) works.
+ */
 export function resolveApiBaseUrl(env: Env): string {
   if (env.API_BASE_URL) {
     return env.API_BASE_URL.replace(/\/$/, "")
   }
 
-  return `http://localhost:${env.API_PORT}`
+  return env.BASE_URL.replace(/\/$/, "")
 }

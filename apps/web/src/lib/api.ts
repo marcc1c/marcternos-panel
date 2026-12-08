@@ -1,9 +1,16 @@
 import type { ApiErrorBody } from "./types"
 
-const DEFAULT_API_URL = "http://localhost:3848"
-
+/**
+ * Empty / unset NEXT_PUBLIC_API_URL → same-origin (Next proxies /api/* to the API).
+ * Set it only if you deliberately talk to the API on another origin.
+ */
 export function getApiBaseUrl() {
-  return process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || DEFAULT_API_URL
+  const configured = process.env.NEXT_PUBLIC_API_URL
+  if (configured === undefined || configured === null) {
+    return ""
+  }
+
+  return configured.replace(/\/$/, "")
 }
 
 export class ApiError extends Error {
@@ -27,7 +34,9 @@ export async function apiFetch<T>(
   options: ApiFetchOptions = {}
 ): Promise<T> {
   const { body, headers, ...rest } = options
-  const url = `${getApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`
+  const base = getApiBaseUrl()
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`
+  const url = `${base}${normalizedPath}`
 
   const response = await fetch(url, {
     ...rest,
@@ -45,7 +54,14 @@ export async function apiFetch<T>(
   }
 
   const text = await response.text()
-  const data = text ? (JSON.parse(text) as unknown) : null
+  let data: unknown = null
+  if (text) {
+    try {
+      data = JSON.parse(text) as unknown
+    } catch {
+      data = { error: { code: "INTERNAL", message: text } }
+    }
+  }
 
   if (!response.ok) {
     const errorBody = data as ApiErrorBody | null
