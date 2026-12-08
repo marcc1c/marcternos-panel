@@ -58,6 +58,8 @@ services:
       OWNER_EMAIL: ${OWNER_EMAIL}
       OWNER_PASSWORD: ${OWNER_PASSWORD}
       OWNER_NAME: ${OWNER_NAME:-Owner}
+      # Sync schema via drizzle-kit push on API boot (NAS-friendly; set false to skip)
+      RUN_DB_PUSH: ${RUN_DB_PUSH:-true}
     volumes:
       - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
       - ${HOST_DATA_ROOT:-/volume1/docker/marcternos/data}:${DATA_ROOT:-/data}

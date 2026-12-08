@@ -6,6 +6,7 @@ import { createAuth } from "./auth/index.js"
 import { seedOwnerIfNeeded } from "./auth/seed.js"
 import { ensureSchema } from "./db/ensure-schema.js"
 import { createDb } from "./db/index.js"
+import { runDbPush } from "./db/run-db-push.js"
 import { waitForDb } from "./db/wait-for-db.js"
 import { loadEnv } from "./env.js"
 import { ApiError, errorBody } from "./lib/errors.js"
@@ -85,6 +86,16 @@ async function main() {
   registerSettingsRoutes(app, { auth, db, env })
 
   await waitForDb(sql, app.log)
+  if (env.RUN_DB_PUSH) {
+    try {
+      await runDbPush(app.log)
+    } catch (error) {
+      app.log.error(
+        { err: error },
+        "RUN_DB_PUSH failed — continuing with migrate fallback if possible"
+      )
+    }
+  }
   await ensureSchema(db, sql, app.log)
   await seedOwnerIfNeeded(db, env, app.log)
   startBackupScheduler(db, docker, env, app.log)
