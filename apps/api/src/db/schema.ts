@@ -125,6 +125,29 @@ export const instances = pgTable("instances", {
   updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow()
 })
 
+export const backups = pgTable("backups", {
+  id: text("id").primaryKey(),
+  instanceId: text("instanceId")
+    .notNull()
+    .references(() => instances.id, { onDelete: "cascade" }),
+  fileName: text("fileName").notNull(),
+  sizeBytes: integer("sizeBytes").notNull().default(0),
+  createdByUserId: text("createdByUserId"),
+  createdByEmail: text("createdByEmail"),
+  note: text("note"),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow()
+})
+
+export const auditLogs = pgTable("audit_logs", {
+  id: text("id").primaryKey(),
+  userId: text("userId"),
+  userEmail: text("userEmail"),
+  action: text("action").notNull(),
+  instanceId: text("instanceId"),
+  meta: text("meta"),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow()
+})
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
@@ -155,3 +178,5 @@ export const permissionGrantRelations = relations(permissionGrants, ({ one }) =>
 export type UserRow = typeof user.$inferSelect
 export type InstanceRow = typeof instances.$inferSelect
 export type PermissionGrantRow = typeof permissionGrants.$inferSelect
+export type BackupRow = typeof backups.$inferSelect
+export type AuditLogRow = typeof auditLogs.$inferSelect

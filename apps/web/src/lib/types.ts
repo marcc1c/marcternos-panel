@@ -144,3 +144,31 @@ export interface PlayersResponse {
 export interface PropertiesResponse {
   properties: Record<string, string>
 }
+
+export interface BackupItem {
+  id: string
+  fileName: string
+  sizeBytes: number
+  createdAt: string
+  createdByEmail: string | null
+  note: string | null
+  warning?: string
+}
+
+export interface BackupsResponse {
+  backups: BackupItem[]
+}
+
+export interface AuditEntry {
+  id: string
+  userId: string | null
+  userEmail: string | null
+  action: string
+  instanceId: string | null
+  meta: Record<string, unknown> | null
+  createdAt: string
+}
+
+export interface AuditResponse {
+  entries: AuditEntry[]
+}

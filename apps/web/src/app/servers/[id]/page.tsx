@@ -8,17 +8,21 @@ import { AppShell } from "@/components/app-shell"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Field, Input } from "@/components/ui/field"
-import { ApiError, apiFetch } from "@/lib/api"
+import { ApiError, apiFetch, getApiBaseUrl } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import {
+  canManageBackups,
   canManagePlayers,
   canReadConsole,
   canUpdateInstance,
+  canViewBackups,
   canViewPlayers,
   canWriteConsole
 } from "@/lib/permissions"
 import {
   INSTANCE_SOFTWARE_LABELS,
+  type BackupItem,
+  type BackupsResponse,
   type ConsoleCommandResponse,
   type Instance,
   type LogsResponse,
@@ -27,7 +31,7 @@ import {
 } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type TabId = "console" | "players" | "properties"
+type TabId = "console" | "players" | "properties" | "backups"
 
 export default function InstanceDetailPage() {
   const params = useParams<{ id: string }>()
@@ -45,6 +49,8 @@ export default function InstanceDetailPage() {
   const [playerName, setPlayerName] = useState("")
   const [properties, setProperties] = useState<Record<string, string>>({})
   const [propertiesText, setPropertiesText] = useState("")
+  const [backupList, setBackupList] = useState<BackupItem[]>([])
+  const [backupNote, setBackupNote] = useState("")
   const [busy, setBusy] = useState(false)
 
   const canRead = canReadConsole(me, instanceId)
@@ -52,15 +58,18 @@ export default function InstanceDetailPage() {
   const canSeePlayers = canViewPlayers(me, instanceId)
   const canEditPlayers = canManagePlayers(me, instanceId)
   const canEditProps = canUpdateInstance(me, instanceId)
+  const canSeeBackups = canViewBackups(me, instanceId)
+  const canEditBackups = canManageBackups(me, instanceId)
 
   const tabs = useMemo(() => {
     const items: Array<{ id: TabId; label: string; visible: boolean }> = [
       { id: "console", label: "Consola", visible: canRead || canWrite },
       { id: "players", label: "Jugadores", visible: canSeePlayers },
-      { id: "properties", label: "Propiedades", visible: true }
+      { id: "properties", label: "Propiedades", visible: true },
+      { id: "backups", label: "Backups", visible: canSeeBackups }
     ]
     return items.filter((item) => item.visible)
-  }, [canRead, canWrite, canSeePlayers])
+  }, [canRead, canWrite, canSeePlayers, canSeeBackups])
 
   const loadInstance = useCallback(async () => {
     try {
@@ -124,6 +133,22 @@ export default function InstanceDetailPage() {
     }
   }, [instanceId])
 
+  const loadBackups = useCallback(async () => {
+    if (!canSeeBackups) {
+      return
+    }
+    try {
+      const data = await apiFetch<BackupsResponse>(
+        `/api/instances/${instanceId}/backups`
+      )
+      setBackupList(data.backups ?? [])
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudieron cargar los backups"
+      )
+    }
+  }, [canSeeBackups, instanceId])
+
   useEffect(() => {
     if (!isLoading && me && instanceId) {
       void loadInstance()
@@ -143,7 +168,10 @@ export default function InstanceDetailPage() {
     if (tab === "properties") {
       void loadProperties()
     }
-  }, [tab, me, instanceId, loadLogs, loadPlayers, loadProperties])
+    if (tab === "backups") {
+      void loadBackups()
+    }
+  }, [tab, me, instanceId, loadLogs, loadPlayers, loadProperties, loadBackups])
 
   useEffect(() => {
     if (tabs.length === 0) {
@@ -498,6 +526,179 @@ export default function InstanceDetailPage() {
                 Aún no hay archivo (se crea al arrancar el mundo o al guardar).
               </p>
             ) : null}
+          </section>
+        ) : null}
+
+        {tab === "backups" ? (
+          <section className="space-y-4" aria-label="Backups">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-stone-600">
+                Copias en la carpeta backups de la instancia. Mejor con el servidor
+                parado.
+              </p>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void loadBackups()}
+                disabled={busy}
+              >
+                <RefreshCw className="size-3.5" aria-hidden />
+                Actualizar
+              </Button>
+            </div>
+
+            {canEditBackups ? (
+              <form
+                className="flex flex-col gap-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200 sm:flex-row sm:items-end"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void (async () => {
+                    setBusy(true)
+                    setError(null)
+                    try {
+                      const created = await apiFetch<BackupItem>(
+                        `/api/instances/${instanceId}/backups`,
+                        {
+                          method: "POST",
+                          body: { note: backupNote.trim() || undefined }
+                        }
+                      )
+                      setBackupNote("")
+                      if (created.warning) {
+                        setError(created.warning)
+                      }
+                      await loadBackups()
+                    } catch (err) {
+                      setError(
+                        err instanceof Error
+                          ? err.message
+                          : "No se pudo crear el backup"
+                      )
+                    } finally {
+                      setBusy(false)
+                    }
+                  })()
+                }}
+              >
+                <Field label="Nota (opcional)" htmlFor="backup-note" className="flex-1">
+                  <Input
+                    id="backup-note"
+                    value={backupNote}
+                    onChange={(event) => setBackupNote(event.target.value)}
+                    placeholder="Antes de actualizar mods"
+                  />
+                </Field>
+                <Button type="submit" disabled={busy}>
+                  Crear backup
+                </Button>
+              </form>
+            ) : null}
+
+            <ul className="space-y-3">
+              {backupList.length === 0 ? (
+                <li className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
+                  Todavía no hay backups.
+                </li>
+              ) : null}
+              {backupList.map((backup) => (
+                <li
+                  key={backup.id}
+                  className="flex flex-col gap-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="text-sm text-stone-700">
+                    <p className="font-medium text-stone-900">{backup.fileName}</p>
+                    <p>
+                      {(backup.sizeBytes / (1024 * 1024)).toFixed(1)} MB ·{" "}
+                      {new Date(backup.createdAt).toLocaleString()}
+                      {backup.createdByEmail
+                        ? ` · ${backup.createdByEmail}`
+                        : ""}
+                    </p>
+                    {backup.note ? (
+                      <p className="text-stone-500">{backup.note}</p>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      className="inline-flex items-center justify-center rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 ring-1 ring-stone-300 hover:bg-stone-50"
+                      href={`${getApiBaseUrl()}/api/instances/${instanceId}/backups/${backup.id}/download`}
+                    >
+                      Descargar
+                    </a>
+                    {canEditBackups ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() => {
+                            if (
+                              !window.confirm(
+                                "¿Restaurar este backup? Se parará el servidor y se sobrescribirán los datos (excepto la carpeta backups)."
+                              )
+                            ) {
+                              return
+                            }
+                            void (async () => {
+                              setBusy(true)
+                              setError(null)
+                              try {
+                                await apiFetch(
+                                  `/api/instances/${instanceId}/backups/${backup.id}/restore`,
+                                  { method: "POST", body: {} }
+                                )
+                                await loadInstance()
+                                await loadBackups()
+                              } catch (err) {
+                                setError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Restore fallido"
+                                )
+                              } finally {
+                                setBusy(false)
+                              }
+                            })()
+                          }}
+                        >
+                          Restaurar
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          disabled={busy}
+                          onClick={() => {
+                            if (!window.confirm("¿Borrar este backup?")) {
+                              return
+                            }
+                            void (async () => {
+                              setBusy(true)
+                              try {
+                                await apiFetch(
+                                  `/api/instances/${instanceId}/backups/${backup.id}`,
+                                  { method: "DELETE" }
+                                )
+                                await loadBackups()
+                              } catch (err) {
+                                setError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : "No se pudo borrar"
+                                )
+                              } finally {
+                                setBusy(false)
+                              }
+                            })()
+                          }}
+                        >
+                          Borrar
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </section>
         ) : null}
       </div>

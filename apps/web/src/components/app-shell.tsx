@@ -2,10 +2,10 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LogOut, Server, Users } from "lucide-react"
+import { ClipboardList, LogOut, Server, Users } from "lucide-react"
 import { PANEL_VERSION } from "@marcternos/shared"
 import { useAuth } from "@/lib/auth-context"
-import { canViewUsers } from "@/lib/permissions"
+import { canViewAudit, canViewUsers } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 
 interface AppShellProps {
@@ -18,6 +18,7 @@ export function AppShell({ children, title, description }: AppShellProps) {
   const pathname = usePathname()
   const { me, signOut, isLoading } = useAuth()
   const showUsers = canViewUsers(me)
+  const showAudit = canViewAudit(me)
 
   const navItems = [
     {
@@ -31,6 +32,12 @@ export function AppShell({ children, title, description }: AppShellProps) {
       label: "Usuarios",
       icon: Users,
       visible: showUsers
+    },
+    {
+      href: "/audit",
+      label: "Audit",
+      icon: ClipboardList,
+      visible: showAudit
     }
   ].filter((item) => item.visible)
 

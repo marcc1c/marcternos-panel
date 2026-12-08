@@ -97,6 +97,13 @@ Vanilla, Paper, Purpur, Fabric, Forge, Quilt, Spigot (`TYPE` itzg).
 - Consola: logs + comando (RCON / `rcon-cli`)
 - Jugadores: online, op/deop, whitelist, ban/pardon
 - `server.properties` editor básico
+- Backups: create / download / restore / delete
+
+## Audit
+
+`/audit` (permiso `settings.view`): start/stop/delete/backups y logins fallidos.
+
+Tras pull de slice 4: `pnpm --filter @marcternos/api db:push` (tablas `backups`, `audit_logs`).
 
 ## Documentación
 
@@ -105,6 +112,7 @@ Vanilla, Paper, Purpur, Fabric, Forge, Quilt, Spigot (`TYPE` itzg).
 - [API contract v1](docs/api-contract-v1.md)
 - [API delta slice 2](docs/api-contract-v1-slice2.md)
 - [API delta slice 3](docs/api-contract-v1-slice3.md)
+- [API delta slice 4](docs/api-contract-v1-slice4.md)
 - [Open questions](docs/open-questions.md)
 
 ## Versión

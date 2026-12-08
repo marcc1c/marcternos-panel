@@ -9,6 +9,7 @@ import {
   visibleInstanceFilter
 } from "../services/permissions.js"
 import type { DockerService } from "../services/docker.js"
+import { writeAudit } from "../services/audit.js"
 import {
   createInstance,
   deleteInstance,
@@ -17,6 +18,7 @@ import {
   startInstance,
   stopInstance
 } from "../services/instances.js"
+
 export function registerInstanceRoutes(
   app: FastifyInstance,
   deps: { auth: Auth; db: Db; env: Env; docker: DockerService }
@@ -37,6 +39,13 @@ export function registerInstanceRoutes(
         ? (request.body as Record<string, unknown>)
         : {}
     const created = await createInstance(deps.db, deps.docker, deps.env, body)
+    await writeAudit(deps.db, {
+      action: "instance.create",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: created.id,
+      meta: { name: created.name }
+    })
     return reply.code(201).send(created)
   })
 
@@ -51,14 +60,28 @@ export function registerInstanceRoutes(
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.INSTANCE_START, id)
-    return startInstance(deps.db, deps.docker, id)
+    const result = await startInstance(deps.db, deps.docker, id)
+    await writeAudit(deps.db, {
+      action: "instance.start",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: id
+    })
+    return result
   })
 
   app.post("/api/instances/:id/stop", async (request) => {
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.INSTANCE_STOP, id)
-    return stopInstance(deps.db, deps.docker, id)
+    const result = await stopInstance(deps.db, deps.docker, id)
+    await writeAudit(deps.db, {
+      action: "instance.stop",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: id
+    })
+    return result
   })
 
   app.delete("/api/instances/:id", async (request, reply) => {
@@ -67,6 +90,13 @@ export function registerInstanceRoutes(
     assertPermission(session.grants, PERMISSIONS.INSTANCE_DELETE, id)
     const wipe = (request.query as { wipe?: string }).wipe === "true"
     await deleteInstance(deps.db, deps.docker, deps.env, id, wipe)
+    await writeAudit(deps.db, {
+      action: "instance.delete",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: id,
+      meta: { wipe }
+    })
     return reply.code(204).send()
   })
 }

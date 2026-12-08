@@ -15,3 +15,6 @@ Dudas aparcadas para no bloquear el desarrollo. Resolver cuando el owner pregunt
 11. **Gamerules UI** — aparcadas en slice 3; se pueden cambiar vía consola (`gamerule …`) hasta un editor dedicado.
 12. **RCON password** — hoy se deriva de `AUTH_SECRET`; ¿exponer setting por instancia?
 13. **UUIDs reales en ops/whitelist offline** — al editar JSON sin RCON se usa UUID placeholder; online RCON es el camino preferido.
+14. **Backups en caliente** — zip con servidor running es best-effort; ideal parar antes.
+15. **Gamerules UI** — sigue aparcada (consola); no incluida en slice 4.
+16. **db:push obligatorio** — slice 4 añade tablas `backups` y `audit_logs`; hay que correr `pnpm --filter @marcternos/api db:push` tras pull.

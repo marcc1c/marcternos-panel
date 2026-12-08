@@ -114,3 +114,21 @@ export function canUpdateInstance(
 ) {
   return hasPermission(me, PERMISSIONS.INSTANCE_UPDATE, instanceId)
 }
+
+export function canViewBackups(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.BACKUPS_VIEW, instanceId)
+}
+
+export function canManageBackups(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.BACKUPS_MANAGE, instanceId)
+}
+
+export function canViewAudit(me: MeResponse | null | undefined) {
+  return hasPermission(me, PERMISSIONS.SETTINGS_VIEW)
+}
