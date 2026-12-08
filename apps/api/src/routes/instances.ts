@@ -60,7 +60,7 @@ export function registerInstanceRoutes(
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.INSTANCE_START, id)
-    const result = await startInstance(deps.db, deps.docker, id)
+    const result = await startInstance(deps.db, deps.docker, deps.env, id)
     await writeAudit(deps.db, {
       action: "instance.start",
       userId: session.user.id,

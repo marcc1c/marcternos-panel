@@ -17,4 +17,6 @@ Dudas aparcadas para no bloquear el desarrollo. Resolver cuando el owner pregunt
 13. **UUIDs reales en ops/whitelist offline** — al editar JSON sin RCON se usa UUID placeholder; online RCON es el camino preferido.
 14. **Backups en caliente** — zip con servidor running es best-effort; ideal parar antes.
 15. **Gamerules UI** — sigue aparcada (consola); no incluida en slice 4.
-16. **db:push obligatorio** — slice 4 añade tablas `backups` y `audit_logs`; hay que correr `pnpm --filter @marcternos/api db:push` tras pull.
+16. **db:push obligatorio** — slices 4–5 añaden `backups`, `audit_logs`, `panel_settings`; correr `pnpm --filter @marcternos/api db:push` tras pull.
+17. **Edición binaria / archivos >1MB** — el editor de texto corta a 1MB; usar download/upload para binarios grandes.
+18. **Cambiar BASE_URL desde UI** — intencionadamente bloqueado; requiere `.env` + reinicio (cookies/auth).

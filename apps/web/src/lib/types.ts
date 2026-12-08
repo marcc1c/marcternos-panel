@@ -172,3 +172,34 @@ export interface AuditEntry {
 export interface AuditResponse {
   entries: AuditEntry[]
 }
+
+export interface FileEntry {
+  name: string
+  type: "file" | "dir"
+  size: number
+  mtime: string
+}
+
+export interface FilesListResponse {
+  path: string
+  entries: FileEntry[]
+}
+
+export interface FileContentResponse {
+  path: string
+  content: string
+  size: number
+}
+
+export interface PanelSettings {
+  baseUrl: string
+  baseUrlReadOnly: true
+  defaultMemory: string
+  defaultMcPort: number
+  mcImage: string
+  source: {
+    defaultMemory: "db" | "env"
+    defaultMcPort: "db" | "env"
+    mcImage: "db" | "env"
+  }
+}

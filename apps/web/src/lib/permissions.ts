@@ -132,3 +132,25 @@ export function canManageBackups(
 export function canViewAudit(me: MeResponse | null | undefined) {
   return hasPermission(me, PERMISSIONS.SETTINGS_VIEW)
 }
+
+export function canViewFiles(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.FILES_VIEW, instanceId)
+}
+
+export function canManageFiles(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.FILES_MANAGE, instanceId)
+}
+
+export function canViewSettings(me: MeResponse | null | undefined) {
+  return hasPermission(me, PERMISSIONS.SETTINGS_VIEW)
+}
+
+export function canManageSettings(me: MeResponse | null | undefined) {
+  return hasPermission(me, PERMISSIONS.SETTINGS_MANAGE)
+}

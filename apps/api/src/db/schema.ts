@@ -148,6 +148,13 @@ export const auditLogs = pgTable("audit_logs", {
   createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow()
 })
 
+/** Key/value overrides for non-secret panel settings. */
+export const panelSettings = pgTable("panel_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow()
+})
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),

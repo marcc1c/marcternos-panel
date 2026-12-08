@@ -7,6 +7,7 @@ import { instances, type InstanceRow } from "../db/schema.js"
 import { createId } from "../lib/ids.js"
 import { ApiError, notFound, validation } from "../lib/errors.js"
 import type { DockerService } from "./docker.js"
+import { getSettings } from "./settings.js"
 
 const SOFTWARE = new Set([
   "VANILLA",
@@ -119,6 +120,7 @@ export async function createInstance(
   env: Env,
   body: Record<string, unknown>
 ): Promise<InstanceDto> {
+  const settings = await getSettings(db, env)
   const name = typeof body.name === "string" ? body.name.trim() : ""
   const software =
     typeof body.software === "string" ? body.software.toUpperCase() : "VANILLA"
@@ -126,11 +128,11 @@ export async function createInstance(
   const memory =
     typeof body.memory === "string" && body.memory.trim()
       ? body.memory.trim()
-      : env.DEFAULT_MEMORY
+      : settings.defaultMemory
   const mcPort =
     typeof body.mcPort === "number"
       ? body.mcPort
-      : Number(body.mcPort ?? env.DEFAULT_MC_PORT)
+      : Number(body.mcPort ?? settings.defaultMcPort)
   const shouldStart = body.start === true
 
   if (!name) {
@@ -167,7 +169,7 @@ export async function createInstance(
     .returning()
 
   if (shouldStart) {
-    return startInstance(db, docker, id)
+    return startInstance(db, docker, env, id)
   }
 
   return toDto(row!)
@@ -196,6 +198,7 @@ export async function getInstance(
 export async function startInstance(
   db: Db,
   docker: DockerService,
+  env: Env,
   id: string
 ): Promise<InstanceDto> {
   const [row] = await db.select().from(instances).where(eq(instances.id, id)).limit(1)
@@ -203,13 +206,15 @@ export async function startInstance(
     throw notFound("Instance not found")
   }
 
+  const settings = await getSettings(db, env)
+
   await db
     .update(instances)
     .set({ status: "starting", updatedAt: new Date() })
     .where(eq(instances.id, id))
 
   try {
-    const live = await docker.startInstance(row)
+    const live = await docker.startInstance(row, { image: settings.mcImage })
     const [updated] = await db
       .update(instances)
       .set({

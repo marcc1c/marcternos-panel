@@ -10,9 +10,11 @@ import { ApiError, errorBody } from "./lib/errors.js"
 import { registerAuditRoutes } from "./routes/audit.js"
 import { registerAuthRoutes } from "./routes/auth.js"
 import { registerBackupRoutes } from "./routes/backups.js"
+import { registerFileRoutes } from "./routes/files.js"
 import { registerInstanceRoutes } from "./routes/instances.js"
 import { registerMeRoutes } from "./routes/me.js"
 import { registerOpsRoutes } from "./routes/ops.js"
+import { registerSettingsRoutes } from "./routes/settings.js"
 import { registerUserRoutes } from "./routes/users.js"
 import { createDockerService } from "./services/docker.js"
 
@@ -72,6 +74,8 @@ async function main() {
   registerOpsRoutes(app, { auth, db, env, docker })
   registerBackupRoutes(app, { auth, db, env, docker })
   registerAuditRoutes(app, { auth, db })
+  await registerFileRoutes(app, { auth, db, env })
+  registerSettingsRoutes(app, { auth, db, env })
 
   await seedOwnerIfNeeded(db, env, app.log)
 

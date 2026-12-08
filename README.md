@@ -98,12 +98,15 @@ Vanilla, Paper, Purpur, Fabric, Forge, Quilt, Spigot (`TYPE` itzg).
 - Jugadores: online, op/deop, whitelist, ban/pardon
 - `server.properties` editor básico
 - Backups: create / download / restore / delete
+- Archivos: explorador con list/edit/upload/download/delete (anti path-traversal)
 
-## Audit
+## Audit y ajustes
 
-`/audit` (permiso `settings.view`): start/stop/delete/backups y logins fallidos.
+- `/audit` (`settings.view`): start/stop/delete/backups y logins fallidos
+- `/settings` (`settings.view/manage`): defaults memoria/puerto/imagen; `BASE_URL` solo lectura (`.env`)
 
-Tras pull de slice 4: `pnpm --filter @marcternos/api db:push` (tablas `backups`, `audit_logs`).
+Tras pull (slices 4–5): `pnpm --filter @marcternos/api db:push`  
+(tablas `backups`, `audit_logs`, `panel_settings`).
 
 ## Documentación
 
@@ -113,6 +116,7 @@ Tras pull de slice 4: `pnpm --filter @marcternos/api db:push` (tablas `backups`,
 - [API delta slice 2](docs/api-contract-v1-slice2.md)
 - [API delta slice 3](docs/api-contract-v1-slice3.md)
 - [API delta slice 4](docs/api-contract-v1-slice4.md)
+- [API delta slice 5](docs/api-contract-v1-slice5.md)
 - [Open questions](docs/open-questions.md)
 
 ## Versión

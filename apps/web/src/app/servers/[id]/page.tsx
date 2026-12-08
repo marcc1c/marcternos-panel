@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useParams } from "next/navigation"
 import { ArrowLeft, RefreshCw, Send } from "lucide-react"
 import { AppShell } from "@/components/app-shell"
+import { InstanceFilesPanel } from "@/components/instance-files-panel"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Field, Input } from "@/components/ui/field"
@@ -12,10 +13,12 @@ import { ApiError, apiFetch, getApiBaseUrl } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import {
   canManageBackups,
+  canManageFiles,
   canManagePlayers,
   canReadConsole,
   canUpdateInstance,
   canViewBackups,
+  canViewFiles,
   canViewPlayers,
   canWriteConsole
 } from "@/lib/permissions"
@@ -31,7 +34,7 @@ import {
 } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type TabId = "console" | "players" | "properties" | "backups"
+type TabId = "console" | "players" | "properties" | "backups" | "files"
 
 export default function InstanceDetailPage() {
   const params = useParams<{ id: string }>()
@@ -60,16 +63,19 @@ export default function InstanceDetailPage() {
   const canEditProps = canUpdateInstance(me, instanceId)
   const canSeeBackups = canViewBackups(me, instanceId)
   const canEditBackups = canManageBackups(me, instanceId)
+  const canSeeFiles = canViewFiles(me, instanceId)
+  const canEditFiles = canManageFiles(me, instanceId)
 
   const tabs = useMemo(() => {
     const items: Array<{ id: TabId; label: string; visible: boolean }> = [
       { id: "console", label: "Consola", visible: canRead || canWrite },
       { id: "players", label: "Jugadores", visible: canSeePlayers },
       { id: "properties", label: "Propiedades", visible: true },
+      { id: "files", label: "Archivos", visible: canSeeFiles },
       { id: "backups", label: "Backups", visible: canSeeBackups }
     ]
     return items.filter((item) => item.visible)
-  }, [canRead, canWrite, canSeePlayers, canSeeBackups])
+  }, [canRead, canWrite, canSeePlayers, canSeeBackups, canSeeFiles])
 
   const loadInstance = useCallback(async () => {
     try {
@@ -527,6 +533,14 @@ export default function InstanceDetailPage() {
               </p>
             ) : null}
           </section>
+        ) : null}
+
+        {tab === "files" && canSeeFiles ? (
+          <InstanceFilesPanel
+            instanceId={instanceId}
+            canManage={canEditFiles}
+            onError={setError}
+          />
         ) : null}
 
         {tab === "backups" ? (

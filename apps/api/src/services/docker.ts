@@ -22,7 +22,10 @@ export interface DockerService {
     containerId: string | null
     dockerError?: string
   }>
-  startInstance: (instance: InstanceRow) => Promise<{
+  startInstance: (
+    instance: InstanceRow,
+    options?: { image?: string }
+  ) => Promise<{
     status: DockerStatus
     containerId: string
   }>
@@ -173,19 +176,23 @@ export function createDockerService(env: Env): DockerService {
     }
   }
 
-  const startInstance: DockerService["startInstance"] = async (instance) => {
+  const startInstance: DockerService["startInstance"] = async (
+    instance,
+    options
+  ) => {
     const docker = await ensureAvailable()
     const name = containerName(instance.id)
     const hostDataPath = `${env.HOST_DATA_ROOT.replace(/\/$/, "")}/${instance.id}`
     const memoryBytes = parseMemoryBytes(instance.memory)
     const nanoCpus = Math.floor(env.DEFAULT_CPU_LIMIT * 1e9)
+    const image = options?.image?.trim() || env.MC_IMAGE
 
     let container = await findContainer(docker, instance)
 
     if (!container) {
       container = await docker.createContainer({
         name,
-        Image: env.MC_IMAGE,
+        Image: image,
         Env: [
           "EULA=TRUE",
           `TYPE=${instance.software}`,
