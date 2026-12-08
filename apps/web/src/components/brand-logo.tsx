@@ -11,9 +11,14 @@ interface BrandLogoProps {
 }
 
 const sizeMap = {
-  sm: { width: 140, height: 36, className: "h-8 w-auto" },
-  md: { width: 180, height: 46, className: "h-10 w-auto" },
-  lg: { width: 240, height: 62, className: "h-14 w-auto sm:h-16" }
+  sm: { width: 140, height: 36, className: "h-7 w-auto", pad: "px-2.5 py-1.5" },
+  md: { width: 180, height: 46, className: "h-9 w-auto", pad: "px-3 py-2" },
+  lg: {
+    width: 240,
+    height: 62,
+    className: "h-12 w-auto sm:h-14",
+    pad: "px-4 py-3"
+  }
 } as const
 
 export function BrandLogo({
@@ -24,19 +29,23 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const dims = sizeMap[size]
 
+  // Logo asset is white artwork — always sit it on a dark plate so it reads on light UI.
   const image = (
-    <Image
-      src="/brand/ui_logo_marcternos_full.png"
-      alt="marcternos"
-      width={dims.width}
-      height={dims.height}
+    <span
       className={cn(
-        dims.className,
-        "rounded-md object-contain object-left",
-        className
+        "inline-flex items-center rounded-xl bg-zinc-950 shadow-sm ring-1 ring-zinc-800",
+        dims.pad
       )}
-      priority={priority}
-    />
+    >
+      <Image
+        src="/brand/ui_logo_marcternos_full.png"
+        alt="marcternos"
+        width={dims.width}
+        height={dims.height}
+        className={cn(dims.className, "object-contain object-left", className)}
+        priority={priority}
+      />
+    </span>
   )
 
   if (href === false) {
@@ -46,7 +55,7 @@ export function BrandLogo({
   return (
     <Link
       href={href}
-      className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
+      className="inline-flex items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
       aria-label="marcternos — inicio"
       tabIndex={0}
     >
