@@ -3,8 +3,8 @@ import type { NextConfig } from "next"
 const nextConfig: NextConfig = {
   output: "standalone",
   transpilePackages: ["@marcternos/shared"],
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Admin panel is auth/session heavy; Cache Components fights the API proxy.
+  cacheComponents: false,
   turbopack: {
     rules: {
       "*.css": {

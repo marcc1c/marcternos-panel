@@ -1,8 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
 
-export const dynamic = "force-dynamic"
-export const runtime = "nodejs"
-
 function getInternalApiBase() {
   return (
     process.env.API_INTERNAL_URL?.replace(/\/$/, "") ||
