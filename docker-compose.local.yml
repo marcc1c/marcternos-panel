@@ -1,0 +1,10 @@
+# Local override: publish Postgres so host API can connect.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d postgres
+# Keep NAS deploy on docker-compose.yml alone (no host 5432).
+
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+    volumes:
+      - ${HOST_DATA_ROOT:-./data}/postgres:/var/lib/postgresql/data
