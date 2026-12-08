@@ -12,14 +12,15 @@ Dudas aparcadas para no bloquear el desarrollo. Resolver cuando el owner pregunt
 8. **Dockerode en Windows npipe** — el código asume `DOCKER_SOCKET` tipo Unix; en Windows nativo haría falta `//./pipe/docker_engine` o desarrollar solo vía Linux/NAS/WSL.
 9. **API_BASE_URL en producción** — debe ser la URL pública del **panel** (`http://<nas-ip>:3847`) cuando se usa el proxy Next.
 10. **Prueba E2E login+start en NAS** — pendiente de ejecución en hardware real del usuario.
-11. **Gamerules UI** — aparcadas en slice 3; se pueden cambiar vía consola (`gamerule …`) hasta un editor dedicado.
+11. ~~**Gamerules UI**~~ — hecha en slice 7 (RCON).
 12. **RCON password** — hoy se deriva de `AUTH_SECRET`; ¿exponer setting por instancia?
 13. **UUIDs reales en ops/whitelist offline** — al editar JSON sin RCON se usa UUID placeholder; online RCON es el camino preferido.
 14. **Backups en caliente** — zip con servidor running es best-effort; ideal parar antes.
-15. **Gamerules UI** — sigue aparcada (consola); no incluida en slice 4.
-16. **db:push obligatorio** — slices 4–6 añaden `backups`, `audit_logs`, `panel_settings`, `version_catalog_cache` y `instances.jvmArgs`; correr `pnpm --filter @marcternos/api db:push` tras pull.
-17. **Edición binaria / archivos >1MB** — el editor de texto corta a 1MB; usar download/upload para binarios grandes.
-18. **Cambiar BASE_URL desde UI** — intencionadamente bloqueado; requiere `.env` + reinicio (cookies/auth).
-19. **Catálogo Forge/Quilt builds** — hoy se listan versiones de juego Mojang; el loader concreto lo resuelve itzg con `VERSION`/`TYPE`. Builds exactos de Forge/Quilt quedan fuera del selector.
-20. **Start siempre recrea contenedor** — correcto para aplicar config; arranques algo más lentos. ¿Optimizar a recreate-only-on-config-change?
-21. **Addons sin hot-reload** — subir jar no reinicia el mundo; el usuario para/arranca si el software lo requiere.
+15. **db:push obligatorio** — slices 4–6: `backups`, `audit_logs`, `panel_settings`, `version_catalog_cache`, `instances.jvmArgs`. Slice 7 no cambia schema.
+16. **Edición binaria / archivos >1MB** — el editor de texto corta a 1MB; usar download/upload para binarios grandes.
+17. **Cambiar BASE_URL desde UI** — intencionadamente bloqueado; requiere `.env` + reinicio (cookies/auth).
+18. **Catálogo Forge/Quilt builds** — hoy se listan versiones de juego Mojang; el loader concreto lo resuelve itzg con `VERSION`/`TYPE`.
+19. **Start siempre recrea contenedor** — correcto para aplicar config; arranques algo más lentos. ¿Optimizar a recreate-only-on-config-change?
+20. **Addons sin hot-reload** — subir jar no reinicia el mundo; el usuario para/arranca si el software lo requiere.
+21. **Gamerules list latency** — consulta RCON en lotes (~50 rules); en hosts lentos la pestaña puede tardar unos segundos.
+22. **Preset + grants instance** — en UI, modo preset materializa solo globales; para mezclar preset + scopes por instancia usar modo Grants (custom) y copiar lo necesario.

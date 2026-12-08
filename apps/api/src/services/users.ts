@@ -23,7 +23,10 @@ export interface UserDto {
   email: string
   name: string
   rolePreset: RolePreset | null
+  /** Effective grants (preset ∪ stored). */
   permissions: PermissionGrant[]
+  /** Grants stored in DB (for edit UI). */
+  storedPermissions: PermissionGrant[]
   createdAt: string
 }
 
@@ -79,10 +82,12 @@ function parseRolePreset(value: unknown): RolePreset | null | undefined {
 }
 
 async function toUserDto(db: Db, row: UserRow): Promise<UserDto> {
+  const storedPermissions = await listStoredGrants(db, row.id)
   const permissions = await getEffectiveGrants(db, row)
   return {
     ...toAuthUserView(row),
     permissions,
+    storedPermissions,
     createdAt: row.createdAt.toISOString()
   }
 }

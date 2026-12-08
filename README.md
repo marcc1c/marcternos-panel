@@ -97,23 +97,26 @@ Vanilla, Paper, Purpur, Fabric, Forge, Quilt, Spigot (`TYPE` itzg).
 - Consola: logs + comando (RCON / `rcon-cli`)
 - Jugadores: online, op/deop, whitelist, ban/pardon
 - `server.properties` editor básico
+- **Gamerules** vía RCON (servidor en marcha)
 - Backups: create / download / restore / delete
 - Archivos: explorador con list/edit/upload/download/delete (anti path-traversal)
 - Addons lite: `plugins/` o `mods/` según software
 - Catálogo de versiones MC cacheado (TTL 6h) en create/edit
 - Ajustes por instancia: memoria / JVM / puerto / software+versión (`PATCH`, aplica al recrear contenedor)
 
-## Audit y ajustes
+## Audit, usuarios y ajustes
 
+- `/users` (`users.manage`): presets + grants **globales o por instancia**
 - `/audit` (`settings.view`): start/stop/delete/backups y logins fallidos
 - `/settings` (`settings.view/manage`): defaults memoria/puerto/imagen; `BASE_URL` solo lectura (`.env`)
 
-Tras pull (slices 4–6): `pnpm --filter @marcternos/api db:push`  
+Tras pull (slices 4–6; 7 sin schema nuevo): `pnpm --filter @marcternos/api db:push`  
 (tablas `backups`, `audit_logs`, `panel_settings`, `version_catalog_cache`; columna `instances.jvmArgs`).
 
 ## Documentación
 
 - [Product brief](docs/product-brief.md)
+- [CHANGELOG](CHANGELOG.md)
 - [Matriz RBAC](docs/rbac-matrix.md)
 - [API contract v1](docs/api-contract-v1.md)
 - [API delta slice 2](docs/api-contract-v1-slice2.md)
@@ -121,8 +124,9 @@ Tras pull (slices 4–6): `pnpm --filter @marcternos/api db:push`
 - [API delta slice 4](docs/api-contract-v1-slice4.md)
 - [API delta slice 5](docs/api-contract-v1-slice5.md)
 - [API delta slice 6](docs/api-contract-v1-slice6.md)
+- [API delta slice 7](docs/api-contract-v1-slice7.md)
 - [Open questions](docs/open-questions.md)
 
 ## Versión
 
-**0.2.0** — MVP core (auth, instancias, ops, backups, files, settings, catalog, config, addons)
+**0.2.0** — MVP core cerrado (slices 1–7)

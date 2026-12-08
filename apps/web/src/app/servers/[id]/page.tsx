@@ -7,6 +7,7 @@ import { ArrowLeft, RefreshCw, Send } from "lucide-react"
 import { AppShell } from "@/components/app-shell"
 import { InstanceAddonsPanel } from "@/components/instance-addons-panel"
 import { InstanceFilesPanel } from "@/components/instance-files-panel"
+import { InstanceGamerulesPanel } from "@/components/instance-gamerules-panel"
 import { StatusBadge } from "@/components/status-badge"
 import { VersionSelect } from "@/components/version-select"
 import { Button } from "@/components/ui/button"
@@ -42,6 +43,7 @@ type TabId =
   | "console"
   | "players"
   | "properties"
+  | "gamerules"
   | "config"
   | "addons"
   | "backups"
@@ -91,6 +93,7 @@ export default function InstanceDetailPage() {
       { id: "console", label: "Consola", visible: canRead || canWrite },
       { id: "players", label: "Jugadores", visible: canSeePlayers },
       { id: "properties", label: "Propiedades", visible: true },
+      { id: "gamerules", label: "Gamerules", visible: true },
       { id: "config", label: "Ajustes", visible: true },
       { id: "addons", label: "Addons", visible: canSeeFiles },
       { id: "files", label: "Archivos", visible: canSeeFiles },
@@ -611,6 +614,14 @@ export default function InstanceDetailPage() {
               </p>
             ) : null}
           </section>
+        ) : null}
+
+        {tab === "gamerules" ? (
+          <InstanceGamerulesPanel
+            instanceId={instanceId}
+            canEdit={canEditProps}
+            onError={setError}
+          />
         ) : null}
 
         {tab === "config" ? (

@@ -7,9 +7,11 @@ import { assertPermission } from "../services/permissions.js"
 import {
   createUser,
   deleteUser,
+  getUserDto,
   listUsers,
   updateUser
 } from "../services/users.js"
+import { notFound } from "../lib/errors.js"
 
 export function registerUserRoutes(
   app: FastifyInstance,
@@ -20,6 +22,17 @@ export function registerUserRoutes(
     assertPermission(session.grants, PERMISSIONS.USERS_VIEW)
     const users = await listUsers(deps.db)
     return { users }
+  })
+
+  app.get("/api/users/:id", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    assertPermission(session.grants, PERMISSIONS.USERS_VIEW)
+    const { id } = request.params as { id: string }
+    const found = await getUserDto(deps.db, id)
+    if (!found) {
+      throw notFound("User not found")
+    }
+    return found
   })
 
   app.post("/api/users", async (request, reply) => {

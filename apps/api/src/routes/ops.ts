@@ -16,7 +16,9 @@ import {
   whitelistAdd,
   whitelistRemove
 } from "../services/players.js"
+import { listGamerules, setGamerule } from "../services/gamerules.js"
 import { getProperties, updateProperties } from "../services/properties.js"
+import { writeAudit } from "../services/audit.js"
 
 function bodyObject(request: { body: unknown }): Record<string, unknown> {
   return request.body && typeof request.body === "object"
@@ -106,5 +108,34 @@ export function registerOpsRoutes(
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.INSTANCE_UPDATE, id)
     return updateProperties(deps.db, deps.env, id, bodyObject(request))
+  })
+
+  app.get("/api/instances/:id/gamerules", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.INSTANCE_VIEW, id)
+    return listGamerules(deps.db, deps.docker, id)
+  })
+
+  app.put("/api/instances/:id/gamerules/:name", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id, name } = request.params as { id: string; name: string }
+    assertPermission(session.grants, PERMISSIONS.INSTANCE_UPDATE, id)
+    const body = bodyObject(request)
+    const result = await setGamerule(
+      deps.db,
+      deps.docker,
+      id,
+      decodeURIComponent(name),
+      body.value
+    )
+    await writeAudit(deps.db, {
+      action: "gamerule.set",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: id,
+      meta: { name: result.name, value: result.value }
+    })
+    return result
   })
 }

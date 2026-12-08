@@ -92,6 +92,7 @@ export interface PanelUser {
   name: string
   rolePreset: RolePreset | null
   permissions: PermissionGrant[]
+  storedPermissions?: PermissionGrant[]
   createdAt: string
 }
 
