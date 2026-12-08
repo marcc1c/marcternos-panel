@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { PANEL_VERSION } from "@marcternos/shared"
+import { BrandLogo } from "@/components/brand-logo"
 import { ApiError, apiFetch } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { Button } from "@/components/ui/button"
@@ -55,9 +56,12 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-8 px-4 py-12 sm:px-6">
-        <div className="space-y-2 text-center">
-          <p className="font-[family-name:var(--font-display)] text-4xl tracking-tight text-stone-900">
-            marcternos
+        <div className="space-y-3 text-center">
+          <div className="flex justify-center">
+            <BrandLogo href={false} size="lg" priority />
+          </div>
+          <p className="font-[family-name:var(--font-display)] text-lg font-medium tracking-tight text-stone-800 sm:text-xl">
+            Tu panel de casa
           </p>
           <p className="text-stone-600">
             Entra para cuidar tus mundos Minecraft en casa.
@@ -115,8 +119,11 @@ export default function LoginPage() {
         </form>
       </main>
 
-      <footer className="border-t border-stone-200 bg-[#eef2eb] px-4 py-4 text-center text-sm text-stone-500">
-        marcternos v{PANEL_VERSION}
+      <footer className="border-t border-stone-200 bg-[#eef2eb] px-4 py-4">
+        <div className="flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
+          <BrandLogo href={false} size="sm" className="opacity-90" />
+          <p className="text-sm text-stone-500">v{PANEL_VERSION}</p>
+        </div>
       </footer>
     </div>
   )

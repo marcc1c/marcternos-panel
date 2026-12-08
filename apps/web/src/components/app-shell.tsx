@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ClipboardList, LogOut, Server, Settings, Users } from "lucide-react"
 import { PANEL_VERSION } from "@marcternos/shared"
+import { BrandLogo } from "@/components/brand-logo"
 import { useAuth } from "@/lib/auth-context"
 import { canViewAudit, canViewSettings, canViewUsers } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
@@ -53,10 +54,8 @@ export function AppShell({ children, title, description }: AppShellProps) {
       <header className="border-b border-stone-200/80 bg-[#f7faf6]/90 backdrop-blur">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-[family-name:var(--font-display)] text-2xl tracking-tight text-stone-900">
-                marcternos
-              </p>
+            <div className="space-y-1">
+              <BrandLogo size="md" priority />
               <p className="text-sm text-stone-500">
                 Tu casa de servidores Minecraft
               </p>
@@ -133,8 +132,11 @@ export function AppShell({ children, title, description }: AppShellProps) {
         )}
       </main>
 
-      <footer className="mt-auto border-t border-stone-200 bg-[#eef2eb] px-4 py-4 text-center text-sm text-stone-500 sm:px-6">
-        marcternos v{PANEL_VERSION}
+      <footer className="mt-auto border-t border-stone-200 bg-[#eef2eb] px-4 py-4 sm:px-6">
+        <div className="mx-auto flex w-full max-w-5xl flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
+          <BrandLogo href={false} size="sm" className="opacity-90" />
+          <p className="text-sm text-stone-500">v{PANEL_VERSION}</p>
+        </div>
       </footer>
     </div>
   )
