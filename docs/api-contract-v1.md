@@ -178,8 +178,11 @@ Response: updated instance.
 ### `POST /api/instances/:id/stop` — `instance.stop`
 Stops container (graceful). Response: updated instance.
 
-### `DELETE /api/instances/:id` — `instance.delete` (MVP-optional)
-Stop + remove container; DB delete; keep or wipe data dir (default: keep data, query `?wipe=true` to remove).
+### `DELETE /api/instances/:id?wipe=true|false` — `instance.delete`
+Stop + remove container `marcternos-<id>`; borra fila DB.  
+`wipe=true` elimina `DATA_ROOT/<id>`; `wipe=false` (default) conserva datos.  
+Respuesta: `204`. Si Docker no está disponible se ignora el contenedor y se sigue con DB (+ wipe FS si aplica).  
+Ver también `docs/api-contract-v1-slice2.md` (proxy same-origin).
 
 ## RBAC enforcement
 

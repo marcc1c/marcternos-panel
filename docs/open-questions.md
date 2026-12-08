@@ -5,9 +5,10 @@ Dudas aparcadas para no bloquear el desarrollo. Resolver cuando el owner pregunt
 1. **Nombre del repo GitHub** — v1 es `Marcternos`; panel nuevo `marcc1c/marcternos-panel`. ¿Archivar/renombrar v1 más adelante?
 2. **Visibilidad del repo** — privado por defecto. ¿Hacerlo público más adelante?
 3. **E-mail real del Owner** — seed usa `OWNER_EMAIL` del `.env`; cambiar en producción.
-4. **Puerto Minecraft por defecto / rango** — por ahora `DEFAULT_MC_PORT` (+ asignación por instancia); ¿reservar un rango fijo en el NAS/firewall?
-5. **HTTPS / reverse proxy** — diferido; ya hay `TRUST_PROXY` + `BASE_URL`. Ideal: mismo origen panel+API detrás del proxy para cookies.
-6. **Grupo Docker en NAS** — puede hacer falta mapear el GID de `docker` para el socket; probar en Synology/QNAP concreto.
-7. **Cookies cross-port** — panel `:3847` → API `:3848` con `SameSite=lax` + `credentials`. Validar en el NAS real (IP); si falla, unificar detrás de proxy o `SameSite=none`+HTTPS.
-8. **Prueba E2E pendiente** — en el entorno de desarrollo Windows no había Docker daemon ni Postgres levantados; start/stop Docker y login real quedan por verificar en el NAS.
-9. **API_BASE_URL en producción** — debe ser la URL alcanzable por el navegador hacia la API (`http://<nas-ip>:3848` o la del proxy).
+4. **Puerto Minecraft por defecto / rango** — `DEFAULT_MC_PORT` + puerto por instancia; ¿reservar rango en firewall NAS?
+5. **HTTPS / reverse proxy** — diferido; con proxy Next same-origin ya se evitan cookies cross-port. TLS externo sigue pendiente.
+6. **Grupo Docker en NAS** — puede hacer falta GID `docker` para el socket; probar Synology/QNAP.
+7. **Smoke Docker en Windows dev** — si el daemon no está (Docker Desktop apagado), start/stop/create container no se valida en local; sí en NAS Linux.
+8. **Dockerode en Windows npipe** — el código asume `DOCKER_SOCKET` tipo Unix; en Windows nativo haría falta `//./pipe/docker_engine` o desarrollar solo vía Linux/NAS/WSL.
+9. **API_BASE_URL en producción** — debe ser la URL pública del **panel** (`http://<nas-ip>:3847`) cuando se usa el proxy Next.
+10. **Prueba E2E login+start en NAS** — pendiente de ejecución en hardware real del usuario.
