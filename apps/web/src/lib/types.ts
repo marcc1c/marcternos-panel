@@ -158,22 +158,44 @@ export interface PropertiesResponse {
   properties: Record<string, string>
 }
 
+export type BackupKind = "manual" | "scheduled" | "pre_restore"
+
 export interface BackupItem {
   id: string
   fileName: string
   sizeBytes: number
+  kind: BackupKind
+  title: string | null
+  description: string | null
   createdAt: string
   createdByEmail: string | null
-  note: string | null
+  note?: string | null
   warning?: string
   stoppedServer?: boolean
   message?: string
 }
 
+export interface BackupSettings {
+  autoEnabled: boolean
+  intervalHours: number
+  retainNormal: number
+  retainPreRestore: number
+  lastAutoAt: string | null
+}
+
+export interface BackupBucket {
+  backups: BackupItem[]
+  count: number
+  totalSizeBytes: number
+}
+
 export interface BackupsResponse {
   backups: BackupItem[]
+  normal: BackupBucket
+  preRestore: BackupBucket
   totalSizeBytes: number
   count: number
+  settings: BackupSettings
 }
 
 export interface AuditEntry {

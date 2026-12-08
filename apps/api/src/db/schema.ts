@@ -38,6 +38,12 @@ export const instanceStatusEnum = pgEnum("instance_status", [
   "unknown"
 ])
 
+export const backupKindEnum = pgEnum("backup_kind", [
+  "manual",
+  "scheduled",
+  "pre_restore"
+])
+
 /** Better Auth user table + panel rolePreset. */
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -122,6 +128,11 @@ export const instances = pgTable("instances", {
   jvmArgs: text("jvmArgs").notNull().default(""),
   status: instanceStatusEnum("status").notNull().default("stopped"),
   containerId: text("containerId"),
+  backupAutoEnabled: boolean("backupAutoEnabled").notNull().default(false),
+  backupIntervalHours: integer("backupIntervalHours").notNull().default(24),
+  backupRetainNormal: integer("backupRetainNormal").notNull().default(10),
+  backupRetainPreRestore: integer("backupRetainPreRestore").notNull().default(5),
+  backupLastAutoAt: timestamp("backupLastAutoAt", { withTimezone: true }),
   createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow()
 })
@@ -141,6 +152,9 @@ export const backups = pgTable("backups", {
     .references(() => instances.id, { onDelete: "cascade" }),
   fileName: text("fileName").notNull(),
   sizeBytes: integer("sizeBytes").notNull().default(0),
+  kind: backupKindEnum("kind").notNull().default("manual"),
+  title: text("title"),
+  description: text("description"),
   createdByUserId: text("createdByUserId"),
   createdByEmail: text("createdByEmail"),
   note: text("note"),

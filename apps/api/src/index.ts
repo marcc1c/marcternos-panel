@@ -19,6 +19,7 @@ import { registerOpsRoutes } from "./routes/ops.js"
 import { registerSettingsRoutes } from "./routes/settings.js"
 import { registerUserRoutes } from "./routes/users.js"
 import { createDockerService } from "./services/docker.js"
+import { startBackupScheduler } from "./services/backups.js"
 
 async function main() {
   const env = loadEnv()
@@ -82,6 +83,7 @@ async function main() {
   registerSettingsRoutes(app, { auth, db, env })
 
   await seedOwnerIfNeeded(db, env, app.log)
+  startBackupScheduler(db, docker, env, app.log)
 
   await app.listen({
     port: env.API_PORT,

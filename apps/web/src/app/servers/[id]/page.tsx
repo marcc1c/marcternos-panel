@@ -6,13 +6,14 @@ import { useParams } from "next/navigation"
 import { ArrowLeft, RefreshCw, Send } from "lucide-react"
 import { AppShell } from "@/components/app-shell"
 import { InstanceAddonsPanel } from "@/components/instance-addons-panel"
+import { InstanceBackupsPanel } from "@/components/instance-backups-panel"
 import { InstanceFilesPanel } from "@/components/instance-files-panel"
 import { InstanceGamerulesPanel } from "@/components/instance-gamerules-panel"
 import { StatusBadge } from "@/components/status-badge"
 import { VersionSelect } from "@/components/version-select"
 import { Button } from "@/components/ui/button"
 import { Field, Input, Select } from "@/components/ui/field"
-import { ApiError, apiFetch, getApiBaseUrl } from "@/lib/api"
+import { ApiError, apiFetch } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import {
   canManageBackups,
@@ -28,8 +29,6 @@ import {
 import {
   INSTANCE_SOFTWARE_LABELS,
   INSTANCE_SOFTWARE_OPTIONS,
-  type BackupItem,
-  type BackupsResponse,
   type ConsoleCommandResponse,
   type Instance,
   type InstanceSoftware,
@@ -65,10 +64,6 @@ export default function InstanceDetailPage() {
   const [playerName, setPlayerName] = useState("")
   const [properties, setProperties] = useState<Record<string, string>>({})
   const [propertiesText, setPropertiesText] = useState("")
-  const [backupList, setBackupList] = useState<BackupItem[]>([])
-  const [backupsTotalBytes, setBackupsTotalBytes] = useState(0)
-  const [backupNote, setBackupNote] = useState("")
-  const [backupInfo, setBackupInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [configForm, setConfigForm] = useState({
     name: "",
@@ -179,23 +174,6 @@ export default function InstanceDetailPage() {
     }
   }, [instanceId])
 
-  const loadBackups = useCallback(async () => {
-    if (!canSeeBackups) {
-      return
-    }
-    try {
-      const data = await apiFetch<BackupsResponse>(
-        `/api/instances/${instanceId}/backups`
-      )
-      setBackupList(data.backups ?? [])
-      setBackupsTotalBytes(data.totalSizeBytes ?? 0)
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "No se pudieron cargar los backups"
-      )
-    }
-  }, [canSeeBackups, instanceId])
-
   useEffect(() => {
     if (!isLoading && me && instanceId) {
       void loadInstance()
@@ -215,10 +193,7 @@ export default function InstanceDetailPage() {
     if (tab === "properties") {
       void loadProperties()
     }
-    if (tab === "backups") {
-      void loadBackups()
-    }
-  }, [tab, me, instanceId, loadLogs, loadPlayers, loadProperties, loadBackups])
+  }, [tab, me, instanceId, loadLogs, loadPlayers, loadProperties])
 
   useEffect(() => {
     if (tabs.length === 0) {
@@ -766,236 +741,17 @@ export default function InstanceDetailPage() {
           />
         ) : null}
 
-        {tab === "backups" ? (
-          <section className="space-y-4" aria-label="Backups">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="space-y-1 text-sm text-stone-600">
-                <p>
-                  Al crear un backup se <strong className="font-medium text-stone-800">para el servidor</strong>{" "}
-                  automáticamente y se guarda un zip. Restaurar lo aplica sin
-                  descomprimir a mano y vuelve a arrancar.
-                </p>
-                <p>
-                  {backupList.length} backup{backupList.length === 1 ? "" : "s"} ·
-                  total carpeta:{" "}
-                  <strong className="font-medium text-stone-800">
-                    {formatBytes(backupsTotalBytes)}
-                  </strong>
-                </p>
-              </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void loadBackups()}
-                disabled={busy}
-              >
-                <RefreshCw className="size-3.5" aria-hidden />
-                Actualizar
-              </Button>
-            </div>
-
-            {backupInfo ? (
-              <p
-                className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200"
-                role="status"
-              >
-                {backupInfo}
-              </p>
-            ) : null}
-
-            {canEditBackups ? (
-              <form
-                className="flex flex-col gap-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200 sm:flex-row sm:items-end"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  if (
-                    !window.confirm(
-                      "Se va a PARAR el servidor para crear un backup consistente. ¿Continuar?"
-                    )
-                  ) {
-                    return
-                  }
-                  void (async () => {
-                    setBusy(true)
-                    setError(null)
-                    setBackupInfo(null)
-                    try {
-                      const created = await apiFetch<BackupItem>(
-                        `/api/instances/${instanceId}/backups`,
-                        {
-                          method: "POST",
-                          body: { note: backupNote.trim() || undefined }
-                        }
-                      )
-                      setBackupNote("")
-                      setBackupInfo(
-                        created.message ??
-                          `Backup creado (${formatBytes(created.sizeBytes)})`
-                      )
-                      await loadInstance()
-                      await loadBackups()
-                    } catch (err) {
-                      setError(
-                        err instanceof Error
-                          ? err.message
-                          : "No se pudo crear el backup"
-                      )
-                    } finally {
-                      setBusy(false)
-                    }
-                  })()
-                }}
-              >
-                <Field label="Nota (opcional)" htmlFor="backup-note" className="flex-1">
-                  <Input
-                    id="backup-note"
-                    value={backupNote}
-                    onChange={(event) => setBackupNote(event.target.value)}
-                    placeholder="Antes de actualizar mods"
-                  />
-                </Field>
-                <Button type="submit" disabled={busy}>
-                  Crear backup (para el server)
-                </Button>
-              </form>
-            ) : null}
-
-            <ul className="space-y-3">
-              {backupList.length === 0 ? (
-                <li className="rounded-xl bg-white/70 px-4 py-6 text-stone-600 ring-1 ring-stone-200">
-                  Todavía no hay backups.
-                </li>
-              ) : null}
-              {backupList.map((backup) => (
-                <li
-                  key={backup.id}
-                  className="flex flex-col gap-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="text-sm text-stone-700">
-                    <p className="font-medium text-stone-900">{backup.fileName}</p>
-                    <p>
-                      Peso:{" "}
-                      <strong className="font-medium text-stone-900">
-                        {formatBytes(backup.sizeBytes)}
-                      </strong>{" "}
-                      · {new Date(backup.createdAt).toLocaleString()}
-                      {backup.createdByEmail
-                        ? ` · ${backup.createdByEmail}`
-                        : ""}
-                    </p>
-                    {backup.note ? (
-                      <p className="text-stone-500">{backup.note}</p>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <a
-                      className="inline-flex items-center justify-center rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 ring-1 ring-stone-300 hover:bg-stone-50"
-                      href={`${getApiBaseUrl()}/api/instances/${instanceId}/backups/${backup.id}/download`}
-                    >
-                      Descargar zip
-                    </a>
-                    {canEditBackups ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => {
-                            if (
-                              !window.confirm(
-                                "¿Restaurar este backup automáticamente?\n\nSe sobrescribirán los datos del servidor (la carpeta de backups se conserva) y el servidor se arrancará al terminar."
-                              )
-                            ) {
-                              return
-                            }
-                            void (async () => {
-                              setBusy(true)
-                              setError(null)
-                              setBackupInfo(null)
-                              try {
-                                const result = await apiFetch<{
-                                  message?: string
-                                }>(
-                                  `/api/instances/${instanceId}/backups/${backup.id}/restore`,
-                                  {
-                                    method: "POST",
-                                    body: { startAfter: true }
-                                  }
-                                )
-                                setBackupInfo(
-                                  result.message ??
-                                    "Backup restaurado y servidor arrancado"
-                                )
-                                await loadInstance()
-                                await loadBackups()
-                              } catch (err) {
-                                setError(
-                                  err instanceof Error
-                                    ? err.message
-                                    : "Restore fallido"
-                                )
-                              } finally {
-                                setBusy(false)
-                              }
-                            })()
-                          }}
-                        >
-                          Restaurar y arrancar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          disabled={busy}
-                          onClick={() => {
-                            if (!window.confirm("¿Borrar este backup?")) {
-                              return
-                            }
-                            void (async () => {
-                              setBusy(true)
-                              try {
-                                await apiFetch(
-                                  `/api/instances/${instanceId}/backups/${backup.id}`,
-                                  { method: "DELETE" }
-                                )
-                                await loadBackups()
-                              } catch (err) {
-                                setError(
-                                  err instanceof Error
-                                    ? err.message
-                                    : "No se pudo borrar"
-                                )
-                              } finally {
-                                setBusy(false)
-                              }
-                            })()
-                          }}
-                        >
-                          Borrar
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
+        {tab === "backups" && canSeeBackups ? (
+          <InstanceBackupsPanel
+            instanceId={instanceId}
+            canEdit={canEditBackups}
+            busy={busy}
+            setBusy={setBusy}
+            onError={setError}
+            onInstanceChanged={loadInstance}
+          />
         ) : null}
       </div>
     </AppShell>
   )
-}
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) {
-    return "0 B"
-  }
-  const units = ["B", "KB", "MB", "GB", "TB"]
-  let value = bytes
-  let unit = 0
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024
-    unit += 1
-  }
-  const digits = unit === 0 ? 0 : value >= 10 ? 1 : 2
-  return `${value.toFixed(digits)} ${units[unit]}`
 }

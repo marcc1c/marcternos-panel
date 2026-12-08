@@ -15,7 +15,9 @@ import {
   getBackupRow,
   listBackups,
   resolveBackupPath,
-  restoreBackup
+  restoreBackup,
+  updateBackupMeta,
+  updateBackupSettings
 } from "../services/backups.js"
 
 export function registerBackupRoutes(
@@ -29,13 +31,41 @@ export function registerBackupRoutes(
     return listBackups(deps.db, deps.env, id)
   })
 
+  app.patch("/api/instances/:id/backup-settings", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.BACKUPS_MANAGE, id)
+    const body =
+      request.body && typeof request.body === "object"
+        ? (request.body as {
+            autoEnabled?: boolean
+            intervalHours?: number
+            retainNormal?: number
+            retainPreRestore?: number
+          })
+        : {}
+    const result = await updateBackupSettings(deps.db, id, body)
+    await writeAudit(deps.db, {
+      action: "backup.settings",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: id,
+      meta: body
+    })
+    return result
+  })
+
   app.post("/api/instances/:id/backups", async (request, reply) => {
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.BACKUPS_MANAGE, id)
     const body =
       request.body && typeof request.body === "object"
-        ? (request.body as { note?: string })
+        ? (request.body as {
+            title?: string
+            description?: string
+            note?: string
+          })
         : {}
     const created = await createBackup(
       deps.db,
@@ -43,7 +73,11 @@ export function registerBackupRoutes(
       deps.env,
       id,
       { userId: session.user.id, email: session.user.email },
-      body.note
+      {
+        kind: "manual",
+        title: body.title,
+        description: body.description ?? body.note
+      }
     )
     if (created.stoppedServer) {
       await writeAudit(deps.db, {
@@ -61,11 +95,34 @@ export function registerBackupRoutes(
       instanceId: id,
       meta: {
         backupId: created.id,
-        note: body.note ?? null,
+        kind: created.kind,
+        title: created.title,
         stoppedServer: created.stoppedServer
       }
     })
     return reply.code(201).send(created)
+  })
+
+  app.patch("/api/instances/:id/backups/:backupId", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id, backupId } = request.params as { id: string; backupId: string }
+    assertPermission(session.grants, PERMISSIONS.BACKUPS_MANAGE, id)
+    const body =
+      request.body && typeof request.body === "object"
+        ? (request.body as {
+            title?: string | null
+            description?: string | null
+          })
+        : {}
+    const updated = await updateBackupMeta(deps.db, id, backupId, body)
+    await writeAudit(deps.db, {
+      action: "backup.update",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: id,
+      meta: { backupId, ...body }
+    })
+    return updated
   })
 
   app.get("/api/instances/:id/backups/:backupId/download", async (request, reply) => {
@@ -99,6 +156,7 @@ export function registerBackupRoutes(
       deps.env,
       id,
       backupId,
+      { userId: session.user.id, email: session.user.email },
       { startAfter }
     )
     await writeAudit(deps.db, {
@@ -106,7 +164,11 @@ export function registerBackupRoutes(
       userId: session.user.id,
       userEmail: session.user.email,
       instanceId: id,
-      meta: { backupId, startAfter }
+      meta: {
+        backupId,
+        startAfter,
+        preRestoreBackupId: result.preRestoreBackupId
+      }
     })
     return result
   })
