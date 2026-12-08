@@ -1,6 +1,7 @@
 "use client"
 
 import { FormEvent, useCallback, useEffect, useState } from "react"
+import Link from "next/link"
 import { Play, Plus, Square, Trash2 } from "lucide-react"
 import { AppShell } from "@/components/app-shell"
 import { StatusBadge } from "@/components/status-badge"
@@ -367,7 +368,12 @@ export default function ServersPage() {
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-semibold text-stone-900">
-                        {instance.name}
+                        <Link
+                          href={`/servers/${instance.id}`}
+                          className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
+                        >
+                          {instance.name}
+                        </Link>
                       </h2>
                       <StatusBadge status={instance.status} />
                     </div>
@@ -377,6 +383,12 @@ export default function ServersPage() {
                       · {instance.version} · {instance.memory} · puerto{" "}
                       {instance.mcPort}
                     </p>
+                    <Link
+                      href={`/servers/${instance.id}`}
+                      className="inline-block text-sm font-medium text-emerald-800 hover:underline"
+                    >
+                      Abrir consola y jugadores
+                    </Link>
                   </div>
 
                   <div className="flex flex-wrap gap-2">

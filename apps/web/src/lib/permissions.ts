@@ -79,3 +79,38 @@ export function canDeleteInstance(
 ) {
   return hasPermission(me, PERMISSIONS.INSTANCE_DELETE, instanceId)
 }
+
+export function canReadConsole(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.CONSOLE_READ, instanceId)
+}
+
+export function canWriteConsole(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.CONSOLE_WRITE, instanceId)
+}
+
+export function canViewPlayers(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.PLAYERS_VIEW, instanceId)
+}
+
+export function canManagePlayers(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.PLAYERS_MANAGE, instanceId)
+}
+
+export function canUpdateInstance(
+  me: MeResponse | null | undefined,
+  instanceId?: string
+) {
+  return hasPermission(me, PERMISSIONS.INSTANCE_UPDATE, instanceId)
+}

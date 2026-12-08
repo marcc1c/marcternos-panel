@@ -122,3 +122,25 @@ export const ROLE_PRESET_OPTIONS: RolePreset[] = [
   "viewer",
   "friend"
 ]
+
+export interface LogsResponse {
+  lines: string[]
+  source: "docker" | "file" | "empty"
+}
+
+export interface ConsoleCommandResponse {
+  ok: true
+  output: string
+}
+
+export interface PlayersResponse {
+  online: string[]
+  ops: string[]
+  whitelist: string[]
+  banned: string[]
+  onlineSource: "rcon" | "unavailable"
+}
+
+export interface PropertiesResponse {
+  properties: Record<string, string>
+}
