@@ -5,11 +5,9 @@ import { usePathname } from "next/navigation"
 import { ClipboardList, LogOut, Server, Settings, Users } from "lucide-react"
 import { PANEL_VERSION } from "@marcternos/shared"
 import { BrandLogo } from "@/components/brand-logo"
-import { LanguageSwitcher } from "@/i18n/language-switcher"
 import { useI18n } from "@/i18n/locale-provider"
-import { ThemeSwitcher } from "@/theme/theme-switcher"
 import { useAuth } from "@/lib/auth-context"
-import { canViewAudit, canViewSettings, canViewUsers } from "@/lib/permissions"
+import { canViewAudit, canViewUsers } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 
 interface AppShellProps {
@@ -24,7 +22,6 @@ export function AppShell({ children, title, description }: AppShellProps) {
   const { t } = useI18n()
   const showUsers = canViewUsers(me)
   const showAudit = canViewAudit(me)
-  const showSettings = canViewSettings(me)
 
   const navItems = [
     {
@@ -49,7 +46,7 @@ export function AppShell({ children, title, description }: AppShellProps) {
       href: "/settings",
       label: t("shell.navSettings"),
       icon: Settings,
-      visible: showSettings
+      visible: true
     }
   ].filter((item) => item.visible)
 
@@ -64,8 +61,6 @@ export function AppShell({ children, title, description }: AppShellProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <ThemeSwitcher />
-              <LanguageSwitcher />
               {me ? (
                 <div className="flex items-center gap-3">
                   <div className="text-right text-sm">

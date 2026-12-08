@@ -39,6 +39,68 @@ export interface DockerService {
     tail?: number
   ) => Promise<{ lines: string[]; source: "docker" }>
   execRcon: (instance: InstanceRow, command: string) => Promise<string>
+  getStats: (instance: InstanceRow) => Promise<{
+    running: boolean
+    cpuPercent: number | null
+    memoryUsedBytes: number | null
+    memoryLimitBytes: number | null
+    memoryPercent: number | null
+    resolvedVersion: string | null
+  }>
+}
+
+export interface ContainerStatsDto {
+  running: boolean
+  cpuPercent: number | null
+  memoryUsedBytes: number | null
+  memoryLimitBytes: number | null
+  memoryPercent: number | null
+  resolvedVersion: string | null
+}
+
+function parseResolvedVersion(lines: string[]): string | null {
+  const patterns = [
+    /Starting minecraft server version\s+([0-9]+(?:\.[0-9]+){1,3})/i,
+    /Loading Minecraft\s+([0-9]+(?:\.[0-9]+){1,3})/i,
+    /Minecraft\s+([0-9]+(?:\.[0-9]+){1,3})\s+with/i,
+    /Server version:\s*([0-9]+(?:\.[0-9]+){1,3})/i
+  ]
+
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i]
+    for (const pattern of patterns) {
+      const match = pattern.exec(line)
+      if (match?.[1]) {
+        return match[1]
+      }
+    }
+  }
+
+  return null
+}
+
+function computeCpuPercent(stats: Docker.ContainerStats): number | null {
+  const cpu = stats.cpu_stats
+  const pre = stats.precpu_stats
+  if (!cpu?.cpu_usage || !pre?.cpu_usage) {
+    return null
+  }
+
+  const cpuDelta =
+    Number(cpu.cpu_usage.total_usage) - Number(pre.cpu_usage.total_usage)
+  const systemDelta =
+    Number(cpu.system_cpu_usage ?? 0) - Number(pre.system_cpu_usage ?? 0)
+
+  if (cpuDelta <= 0 || systemDelta <= 0) {
+    return 0
+  }
+
+  const online =
+    cpu.online_cpus ||
+    cpu.cpu_usage.percpu_usage?.length ||
+    1
+
+  return Math.round((cpuDelta / systemDelta) * online * 1000) / 10
 }
 
 function parseMemoryBytes(memory: string): number {
@@ -348,6 +410,61 @@ export function createDockerService(env: Env): DockerService {
       .trim()
   }
 
+  const getStats: DockerService["getStats"] = async (instance) => {
+    const empty: ContainerStatsDto = {
+      running: false,
+      cpuPercent: null,
+      memoryUsedBytes: null,
+      memoryLimitBytes: null,
+      memoryPercent: null,
+      resolvedVersion: null
+    }
+
+    try {
+      const docker = await ensureAvailable()
+      const container = await findContainer(docker, instance)
+      if (!container) {
+        return empty
+      }
+
+      const info = await container.inspect()
+      if (!info.State.Running) {
+        return empty
+      }
+
+      const raw = (await container.stats({ stream: false })) as Docker.ContainerStats
+      const cpuPercent = computeCpuPercent(raw)
+      const usage = Number(raw.memory_stats?.usage ?? 0)
+      const limit = Number(raw.memory_stats?.limit ?? 0)
+      const cache = Number(raw.memory_stats?.stats?.cache ?? 0)
+      const used = Math.max(0, usage - cache)
+      const memoryPercent =
+        limit > 0 ? Math.round((used / limit) * 1000) / 10 : null
+
+      let resolvedVersion: string | null = null
+      try {
+        const logs = await getLogs(instance, 120)
+        resolvedVersion = parseResolvedVersion(logs.lines)
+      } catch {
+        resolvedVersion = null
+      }
+
+      return {
+        running: true,
+        cpuPercent,
+        memoryUsedBytes: used || usage || null,
+        memoryLimitBytes: limit || null,
+        memoryPercent,
+        resolvedVersion
+      }
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE") {
+        throw error
+      }
+      return empty
+    }
+  }
+
   return {
     isAvailable,
     ensureAvailable,
@@ -357,6 +474,7 @@ export function createDockerService(env: Env): DockerService {
     stopInstance,
     removeContainer,
     getLogs,
-    execRcon
+    execRcon,
+    getStats
   }
 }

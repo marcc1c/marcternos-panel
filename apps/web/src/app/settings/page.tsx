@@ -4,7 +4,9 @@ import { FormEvent, useCallback, useEffect, useState } from "react"
 import { AppShell } from "@/components/app-shell"
 import { Button } from "@/components/ui/button"
 import { Field, Input } from "@/components/ui/field"
+import { LanguageSwitcher } from "@/i18n/language-switcher"
 import { useI18n } from "@/i18n/locale-provider"
+import { ThemeSwitcher } from "@/theme/theme-switcher"
 import { ApiError, apiFetch } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { canManageSettings, canViewSettings } from "@/lib/permissions"
@@ -82,112 +84,152 @@ export default function SettingsPage() {
       title={t("settings.title")}
       description={t("settings.description")}
     >
-      {!canView ? (
-        <p className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
-          {t("settings.denied")}
-        </p>
-      ) : (
-        <form
-          onSubmit={(event) => void handleSave(event)}
+      <div className="space-y-6">
+        <section
           className="max-w-xl space-y-4 rounded-2xl bg-surface/85 p-5 ring-1 ring-border"
+          aria-label={t("settings.appearanceAria")}
         >
-          {error ? (
-            <p
-              className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg"
-              role="alert"
-            >
-              {error}
+          <div>
+            <h2 className="text-base font-semibold text-foreground">
+              {t("settings.appearance")}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              {t("settings.appearanceHint")}
             </p>
-          ) : null}
-          {success ? (
-            <p
-              className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-fg"
-              role="status"
+          </div>
+
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-foreground">
+                {t("theme.label")}
+              </p>
+              <ThemeSwitcher />
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-foreground">
+                {t("language.label")}
+              </p>
+              <LanguageSwitcher />
+            </div>
+          </div>
+        </section>
+
+        {!canView ? (
+          <p className="rounded-xl bg-surface/70 px-4 py-6 text-muted ring-1 ring-border">
+            {t("settings.denied")}
+          </p>
+        ) : (
+          <form
+            onSubmit={(event) => void handleSave(event)}
+            className="max-w-xl space-y-4 rounded-2xl bg-surface/85 p-5 ring-1 ring-border"
+          >
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                {t("settings.panelDefaults")}
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                {t("settings.panelDefaultsHint")}
+              </p>
+            </div>
+
+            {error ? (
+              <p
+                className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-fg"
+                role="alert"
+              >
+                {error}
+              </p>
+            ) : null}
+            {success ? (
+              <p
+                className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-fg"
+                role="status"
+              >
+                {success}
+              </p>
+            ) : null}
+
+            <Field
+              label={t("settings.baseUrl")}
+              htmlFor="base-url"
+              hint={t("settings.baseUrlHint")}
             >
-              {success}
-            </p>
-          ) : null}
+              <Input
+                id="base-url"
+                value={settings?.baseUrl ?? ""}
+                readOnly
+                disabled
+              />
+            </Field>
 
-          <Field
-            label={t("settings.baseUrl")}
-            htmlFor="base-url"
-            hint={t("settings.baseUrlHint")}
-          >
-            <Input
-              id="base-url"
-              value={settings?.baseUrl ?? ""}
-              readOnly
-              disabled
-            />
-          </Field>
+            <Field
+              label={t("settings.defaultMemory")}
+              htmlFor="default-memory"
+              hint={
+                settings
+                  ? t("settings.source", {
+                      source: settings.source.defaultMemory
+                    })
+                  : undefined
+              }
+            >
+              <Input
+                id="default-memory"
+                value={memory}
+                onChange={(event) => setMemory(event.target.value)}
+                readOnly={!canManage}
+              />
+            </Field>
 
-          <Field
-            label={t("settings.defaultMemory")}
-            htmlFor="default-memory"
-            hint={
-              settings
-                ? t("settings.source", {
-                    source: settings.source.defaultMemory
-                  })
-                : undefined
-            }
-          >
-            <Input
-              id="default-memory"
-              value={memory}
-              onChange={(event) => setMemory(event.target.value)}
-              readOnly={!canManage}
-            />
-          </Field>
+            <Field
+              label={t("settings.defaultPort")}
+              htmlFor="default-port"
+              hint={
+                settings
+                  ? t("settings.source", {
+                      source: settings.source.defaultMcPort
+                    })
+                  : undefined
+              }
+            >
+              <Input
+                id="default-port"
+                type="number"
+                min={1}
+                max={65535}
+                value={port}
+                onChange={(event) => setPort(event.target.value)}
+                readOnly={!canManage}
+              />
+            </Field>
 
-          <Field
-            label={t("settings.defaultPort")}
-            htmlFor="default-port"
-            hint={
-              settings
-                ? t("settings.source", {
-                    source: settings.source.defaultMcPort
-                  })
-                : undefined
-            }
-          >
-            <Input
-              id="default-port"
-              type="number"
-              min={1}
-              max={65535}
-              value={port}
-              onChange={(event) => setPort(event.target.value)}
-              readOnly={!canManage}
-            />
-          </Field>
+            <Field
+              label={t("settings.mcImage")}
+              htmlFor="mc-image"
+              hint={
+                settings
+                  ? t("settings.source", { source: settings.source.mcImage })
+                  : undefined
+              }
+            >
+              <Input
+                id="mc-image"
+                value={image}
+                onChange={(event) => setImage(event.target.value)}
+                readOnly={!canManage}
+              />
+            </Field>
 
-          <Field
-            label={t("settings.mcImage")}
-            htmlFor="mc-image"
-            hint={
-              settings
-                ? t("settings.source", { source: settings.source.mcImage })
-                : undefined
-            }
-          >
-            <Input
-              id="mc-image"
-              value={image}
-              onChange={(event) => setImage(event.target.value)}
-              readOnly={!canManage}
-            />
-          </Field>
-
-          {canManage ? (
-            <Button type="submit" disabled={busy}>
-              {t("settings.save")}
-            </Button>
-          ) : (
-            <p className="text-sm text-muted">{t("settings.readOnly")}</p>
-          )}
-        </form>
-      )}
+            {canManage ? (
+              <Button type="submit" disabled={busy}>
+                {t("settings.save")}
+              </Button>
+            ) : (
+              <p className="text-sm text-muted">{t("settings.readOnly")}</p>
+            )}
+          </form>
+        )}
+      </div>
     </AppShell>
   )
 }

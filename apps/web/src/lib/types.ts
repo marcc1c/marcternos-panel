@@ -136,6 +136,20 @@ export const ROLE_PRESET_OPTIONS: RolePreset[] = [
   "friend"
 ]
 
+export interface InstanceStats {
+  running: boolean
+  cpuPercent: number | null
+  memoryUsedBytes: number | null
+  memoryLimitBytes: number | null
+  memoryPercent: number | null
+  memoryLabel: string
+  resolvedVersion: string | null
+  displayVersion: string
+  software: string
+  mcPort: number
+  onlinePlayers: number | null
+}
+
 export interface LogsResponse {
   lines: string[]
   source: "docker" | "file" | "empty"
@@ -146,12 +160,37 @@ export interface ConsoleCommandResponse {
   output: string
 }
 
+export interface PlayerLocation {
+  x: number
+  y: number
+  z: number
+}
+
+export interface PlayerSummary {
+  name: string
+  online: boolean
+  op: boolean
+  whitelisted: boolean
+  bannedUuid: boolean
+  bannedIp: boolean
+  ip?: string | null
+  dimension?: string | null
+  location?: PlayerLocation | null
+}
+
+export interface PlayerDetail extends PlayerSummary {
+  uuid?: string | null
+}
+
 export interface PlayersResponse {
   online: string[]
   ops: string[]
   whitelist: string[]
   banned: string[]
+  bannedIps?: string[]
   onlineSource: "rcon" | "unavailable"
+  /** Enriched list when API supports it; prefer over synthesizing from arrays. */
+  players?: PlayerSummary[]
 }
 
 export interface PropertiesResponse {

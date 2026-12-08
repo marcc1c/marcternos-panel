@@ -21,10 +21,9 @@ import { BrandLogo } from "@/components/brand-logo"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { useInstance } from "@/components/instance-provider"
-import { LanguageSwitcher } from "@/i18n/language-switcher"
 import { useI18n } from "@/i18n/locale-provider"
-import { ThemeSwitcher } from "@/theme/theme-switcher"
 import { useAuth } from "@/lib/auth-context"
+import { INSTANCE_SOFTWARE_LABELS } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 interface NavItem {
@@ -44,6 +43,7 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
     instance,
     error,
     busy,
+    stats,
     canStart,
     canStop,
     canRestart,
@@ -162,8 +162,6 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
           className="mt-auto flex flex-wrap items-center gap-2 border-t border-border px-4 py-3"
           aria-label={t("instance.panelChromeAria")}
         >
-          <ThemeSwitcher />
-          <LanguageSwitcher />
           {me ? (
             <button
               type="button"
@@ -189,7 +187,17 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
                 <StatusBadge status={instance.status} />
                 <span>
-                  {instance.software} · {instance.version} · :{instance.mcPort}
+                  {INSTANCE_SOFTWARE_LABELS[instance.software] ??
+                    instance.software}{" "}
+                  ·{" "}
+                  {stats?.displayVersion &&
+                  stats.displayVersion !== "—" &&
+                  stats.displayVersion.toUpperCase() !== "LATEST"
+                    ? stats.displayVersion
+                    : instance.version.toUpperCase() === "LATEST"
+                      ? t("common.emDash")
+                      : instance.version}{" "}
+                  · :{instance.mcPort}
                 </span>
               </div>
             ) : null}

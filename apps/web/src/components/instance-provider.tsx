@@ -28,6 +28,7 @@ import {
 } from "@/lib/permissions"
 import type {
   Instance,
+  InstanceStats,
   LogsResponse,
   PlayersResponse
 } from "@/lib/types"
@@ -35,6 +36,7 @@ import type {
 const STATUS_POLL_MS = 5000
 const PLAYERS_POLL_MS = 8000
 const LOGS_POLL_MS = 3000
+const STATS_POLL_MS = 5000
 
 interface InstanceContextValue {
   instanceId: string
@@ -47,6 +49,7 @@ interface InstanceContextValue {
   logSource: string
   players: PlayersResponse | null
   onlineCount: number | null
+  stats: InstanceStats | null
   canRead: boolean
   canWrite: boolean
   canSeePlayers: boolean
@@ -62,6 +65,7 @@ interface InstanceContextValue {
   loadInstance: () => Promise<void>
   loadLogs: () => Promise<void>
   loadPlayers: () => Promise<void>
+  loadStats: () => Promise<void>
   handleStart: () => Promise<void>
   handleStop: () => Promise<void>
   handleRestart: () => Promise<void>
@@ -88,6 +92,7 @@ export function InstanceProvider({
   const [logs, setLogs] = useState<string[]>([])
   const [logSource, setLogSource] = useState("")
   const [players, setPlayers] = useState<PlayersResponse | null>(null)
+  const [stats, setStats] = useState<InstanceStats | null>(null)
 
   const canRead = canReadConsole(me, instanceId)
   const canWrite = canWriteConsole(me, instanceId)
@@ -143,9 +148,21 @@ export function InstanceProvider({
     }
   }, [canSeePlayers, instanceId])
 
+  const loadStats = useCallback(async () => {
+    try {
+      const data = await apiFetch<InstanceStats>(
+        `/api/instances/${instanceId}/stats`
+      )
+      setStats(data)
+    } catch {
+      // Keep last known stats
+    }
+  }, [instanceId])
+
   const refreshStatus = useCallback(async () => {
     await loadInstance()
-  }, [loadInstance])
+    await loadStats()
+  }, [loadInstance, loadStats])
 
   const handleStart = useCallback(async () => {
     if (!canStart) {
@@ -234,6 +251,17 @@ export function InstanceProvider({
     return () => window.clearInterval(timer)
   }, [me, instanceId, canSeePlayers, loadPlayers])
 
+  useEffect(() => {
+    if (!me || !instanceId) {
+      return
+    }
+    void loadStats()
+    const timer = window.setInterval(() => {
+      void loadStats()
+    }, STATS_POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [me, instanceId, loadStats])
+
   const onlineCount = useMemo(() => {
     if (!canSeePlayers || !players) {
       return null
@@ -253,6 +281,7 @@ export function InstanceProvider({
       logSource,
       players,
       onlineCount,
+      stats,
       canRead,
       canWrite,
       canSeePlayers,
@@ -268,6 +297,7 @@ export function InstanceProvider({
       loadInstance,
       loadLogs,
       loadPlayers,
+      loadStats,
       handleStart,
       handleStop,
       handleRestart,
@@ -282,6 +312,7 @@ export function InstanceProvider({
       logSource,
       players,
       onlineCount,
+      stats,
       canRead,
       canWrite,
       canSeePlayers,
@@ -297,6 +328,7 @@ export function InstanceProvider({
       loadInstance,
       loadLogs,
       loadPlayers,
+      loadStats,
       handleStart,
       handleStop,
       handleRestart,

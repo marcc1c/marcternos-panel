@@ -205,6 +205,79 @@ export async function getInstance(
   }
 }
 
+export interface InstanceStatsDto {
+  running: boolean
+  cpuPercent: number | null
+  memoryUsedBytes: number | null
+  memoryLimitBytes: number | null
+  memoryPercent: number | null
+  memoryLabel: string
+  resolvedVersion: string | null
+  displayVersion: string
+  software: string
+  mcPort: number
+  onlinePlayers: number | null
+}
+
+function isLatestVersion(version: string): boolean {
+  const v = version.trim().toUpperCase()
+  return v === "LATEST" || v === "LATESTRELEASE" || v === ""
+}
+
+function formatMemoryShort(bytes: number): string {
+  if (bytes >= 1024 ** 3) {
+    const gb = bytes / 1024 ** 3
+    return `${gb >= 10 ? gb.toFixed(0) : gb.toFixed(1)} GB`
+  }
+  if (bytes >= 1024 ** 2) {
+    return `${Math.round(bytes / 1024 ** 2)} MB`
+  }
+  return `${bytes} B`
+}
+
+/** Live CPU/RAM + resolved MC version for the dashboard. */
+export async function getInstanceStats(
+  db: Db,
+  docker: DockerService,
+  id: string
+): Promise<InstanceStatsDto> {
+  const [row] = await db.select().from(instances).where(eq(instances.id, id)).limit(1)
+  if (!row) {
+    throw notFound("Instance not found")
+  }
+
+  const stats = await docker.getStats(row)
+  const configured = row.version.trim()
+  const displayVersion =
+    stats.resolvedVersion ||
+    (isLatestVersion(configured) ? "—" : configured)
+
+  return {
+    running: stats.running,
+    cpuPercent: stats.cpuPercent,
+    memoryUsedBytes: stats.memoryUsedBytes,
+    memoryLimitBytes: stats.memoryLimitBytes,
+    memoryPercent: stats.memoryPercent,
+    memoryLabel: stats.running
+      ? [
+          stats.memoryUsedBytes != null
+            ? formatMemoryShort(stats.memoryUsedBytes)
+            : null,
+          stats.memoryLimitBytes != null
+            ? formatMemoryShort(stats.memoryLimitBytes)
+            : row.memory
+        ]
+          .filter(Boolean)
+          .join(" / ")
+      : row.memory,
+    resolvedVersion: stats.resolvedVersion,
+    displayVersion,
+    software: row.software,
+    mcPort: row.mcPort,
+    onlinePlayers: null
+  }
+}
+
 /** Update instance runtime config; applied on next start (container recreate). */
 export async function updateInstance(
   db: Db,

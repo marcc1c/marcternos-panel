@@ -1,7 +1,7 @@
 "use client"
 
 import { FormEvent, useEffect, useRef, useState } from "react"
-import { Copy, RefreshCw, Send, Server, Users } from "lucide-react"
+import { Copy, Cpu, MemoryStick, RefreshCw, Send, Server, Users } from "lucide-react"
 import {
   LOGS_POLL_MS,
   useInstance
@@ -15,6 +15,11 @@ import {
   type ConsoleCommandResponse
 } from "@/lib/types"
 
+function isLatestLabel(version: string): boolean {
+  const v = version.trim().toUpperCase()
+  return v === "LATEST" || v === "LATESTRELEASE" || v === ""
+}
+
 export default function InstanceDashboardPage() {
   const { t } = useI18n()
   const {
@@ -26,6 +31,7 @@ export default function InstanceDashboardPage() {
     logs,
     logSource,
     onlineCount,
+    stats,
     canRead,
     canWrite,
     canSeePlayers,
@@ -70,6 +76,27 @@ export default function InstanceDashboardPage() {
   const address = `${host}:${instance.mcPort}`
   const softwareLabel =
     INSTANCE_SOFTWARE_LABELS[instance.software] ?? instance.software
+  const displayVersion =
+    stats?.displayVersion && !isLatestLabel(stats.displayVersion)
+      ? stats.displayVersion
+      : !isLatestLabel(instance.version)
+        ? instance.version
+        : t("common.emDash")
+  const copyPayload = `${address} · ${softwareLabel} ${displayVersion}`
+
+  const cpuLabel =
+    stats?.running && stats.cpuPercent != null
+      ? `${stats.cpuPercent}%`
+      : t("common.emDash")
+  const ramLabel =
+    stats?.memoryLabel && stats.running
+      ? stats.memoryLabel
+      : instance.memory
+  const ramPercent = stats?.running ? stats.memoryPercent : null
+  const playersLabel =
+    canSeePlayers && onlineCount !== null
+      ? String(onlineCount)
+      : t("instance.playersUnavailable")
 
   const handleConsoleScroll = () => {
     const el = consoleRef.current
@@ -82,7 +109,7 @@ export default function InstanceDashboardPage() {
 
   const handleCopyAddress = async () => {
     try {
-      await navigator.clipboard.writeText(address)
+      await navigator.clipboard.writeText(copyPayload)
       setCopyNote(t("instance.copied"))
       window.setTimeout(() => setCopyNote(null), 1600)
     } catch {
@@ -114,21 +141,62 @@ export default function InstanceDashboardPage() {
     }
   }
 
-  const playersLabel =
-    canSeePlayers && onlineCount !== null
-      ? String(onlineCount)
-      : t("instance.playersUnavailable")
-
   return (
     <div className="space-y-6">
       <section
         className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
         aria-label={t("instance.tabDashboard")}
       >
-        <article className="glass-card rounded-2xl border-l-4 border-l-violet-500 p-5">
+        <article className="glass-card rounded-2xl border-l-4 border-l-accent p-5">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div className="flex size-10 items-center justify-center rounded-xl bg-accent-soft">
-              <Users className="size-5 text-accent" aria-hidden />
+              <Cpu className="size-5 text-accent" aria-hidden />
+            </div>
+            <p className="font-[family-name:var(--font-display)] text-2xl font-bold text-foreground">
+              {cpuLabel}
+            </p>
+          </div>
+          <p className="text-xs font-bold tracking-wide text-muted uppercase">
+            {t("instance.cardCpu")}
+          </p>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-muted">
+            <div
+              className="h-full rounded-full bg-accent transition-[width]"
+              style={{
+                width: `${Math.min(100, Math.max(0, stats?.cpuPercent ?? 0))}%`
+              }}
+            />
+          </div>
+        </article>
+
+        <article className="glass-card rounded-2xl border-l-4 border-l-emerald-500 p-5">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10">
+              <MemoryStick className="size-5 text-emerald-500" aria-hidden />
+            </div>
+            <div className="text-right">
+              <p className="font-[family-name:var(--font-display)] text-lg font-bold text-foreground">
+                {ramLabel}
+              </p>
+            </div>
+          </div>
+          <p className="text-xs font-bold tracking-wide text-muted uppercase">
+            {t("instance.cardMemory")}
+          </p>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-muted">
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-[width]"
+              style={{
+                width: `${Math.min(100, Math.max(0, ramPercent ?? 0))}%`
+              }}
+            />
+          </div>
+        </article>
+
+        <article className="glass-card rounded-2xl border-l-4 border-l-violet-500 p-5">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-violet-500/10">
+              <Users className="size-5 text-violet-400" aria-hidden />
             </div>
             <p className="font-[family-name:var(--font-display)] text-2xl font-bold text-foreground">
               {playersLabel}
@@ -139,34 +207,10 @@ export default function InstanceDashboardPage() {
           </p>
         </article>
 
-        <article className="glass-card rounded-2xl border-l-4 border-l-accent p-5">
+        <article className="glass-card rounded-2xl border-l-4 border-l-sky-500 p-5">
           <div className="mb-3 flex items-start justify-between gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-accent-soft">
-              <Server className="size-5 text-accent" aria-hidden />
-            </div>
-            <div className="text-right">
-              <p className="font-[family-name:var(--font-display)] text-lg font-bold text-foreground">
-                {softwareLabel}
-              </p>
-              <p className="font-mono text-sm text-muted">{instance.version}</p>
-            </div>
-          </div>
-          <p className="text-xs font-bold tracking-wide text-muted uppercase">
-            {t("instance.cardSoftware")}
-          </p>
-        </article>
-
-        <article className="glass-card rounded-2xl border-l-4 border-l-emerald-500 p-5">
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate font-mono text-lg font-bold text-foreground">
-                {address}
-              </p>
-              {copyNote ? (
-                <p className="mt-1 text-xs text-accent-fg" role="status">
-                  {copyNote}
-                </p>
-              ) : null}
+            <div className="flex size-10 items-center justify-center rounded-xl bg-sky-500/10">
+              <Server className="size-5 text-sky-400" aria-hidden />
             </div>
             <Button
               size="sm"
@@ -175,26 +219,25 @@ export default function InstanceDashboardPage() {
               aria-label={t("instance.copyAddress")}
             >
               <Copy className="size-3.5" aria-hidden />
+              {t("instance.copy")}
             </Button>
           </div>
-          <p className="text-xs font-bold tracking-wide text-muted uppercase">
-            {t("instance.cardAddress")}
+          <p className="truncate font-mono text-base font-bold text-foreground">
+            {address}
           </p>
-        </article>
-
-        <article className="glass-card rounded-2xl border-l-4 border-l-amber-500 p-5">
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div>
-              <p className="font-[family-name:var(--font-display)] text-lg font-bold text-foreground">
-                {instance.memory}
-              </p>
-              <p className="mt-1 text-sm text-muted">
-                {t("instance.uptimeUnavailable")}
-              </p>
-            </div>
-          </div>
-          <p className="text-xs font-bold tracking-wide text-muted uppercase">
-            {t("instance.cardMemory")}
+          <p className="mt-1 text-sm font-semibold text-foreground">
+            {softwareLabel}{" "}
+            <span className="font-mono text-muted">{displayVersion}</span>
+          </p>
+          {copyNote ? (
+            <p className="mt-2 text-xs text-accent-fg" role="status">
+              {copyNote}
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-muted">{t("instance.copyHint")}</p>
+          )}
+          <p className="mt-3 text-xs font-bold tracking-wide text-muted uppercase">
+            {t("instance.cardAddress")}
           </p>
         </article>
       </section>

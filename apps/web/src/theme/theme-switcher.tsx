@@ -1,6 +1,5 @@
 "use client"
 
-import { Moon, Sun } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useI18n } from "@/i18n/locale-provider"
 import { themes, type Theme } from "./config"
@@ -39,14 +38,13 @@ export function ThemeSwitcher({
       ) : null}
       {themes.map((code) => {
         const isActive = code === theme
-        const Icon = code === "dark" ? Moon : Sun
         return (
           <button
             key={code}
             type="button"
             onClick={() => handleSelect(code)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+              "rounded-md px-2.5 py-1.5 text-xs font-medium uppercase tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
               isActive
                 ? "bg-accent text-white"
                 : "text-muted hover:bg-surface-muted hover:text-foreground"
@@ -55,7 +53,6 @@ export function ThemeSwitcher({
             aria-label={t(`theme.${code}`)}
             tabIndex={0}
           >
-            <Icon className="size-3.5" aria-hidden />
             {t(`theme.${code}`)}
           </button>
         )

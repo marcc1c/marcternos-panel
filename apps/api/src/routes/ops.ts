@@ -7,6 +7,7 @@ import { requireSession } from "../middleware/session.js"
 import { assertPermission } from "../services/permissions.js"
 import type { DockerService } from "../services/docker.js"
 import { getInstanceLogs, sendConsoleCommand } from "../services/console.js"
+import { getInstanceStats } from "../services/instances.js"
 import {
   banIpPlayer,
   banPlayer,
@@ -34,6 +35,13 @@ export function registerOpsRoutes(
   app: FastifyInstance,
   deps: { auth: Auth; db: Db; env: Env; docker: DockerService }
 ): void {
+  app.get("/api/instances/:id/stats", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.INSTANCE_VIEW, id)
+    return getInstanceStats(deps.db, deps.docker, id)
+  })
+
   app.get("/api/instances/:id/logs", async (request) => {
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }

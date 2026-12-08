@@ -1,12 +1,17 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useMemo, useState } from "react"
 import { RefreshCw } from "lucide-react"
 import { useInstance } from "@/components/instance-provider"
+import { PlayerCard } from "@/components/player-card"
 import { Button } from "@/components/ui/button"
-import { Field, Input } from "@/components/ui/field"
 import { useI18n } from "@/i18n/locale-provider"
-import { apiFetch } from "@/lib/api"
+import {
+  filterPlayerSummaries,
+  resolvePlayerSummaries,
+  type PlayersFilter
+} from "@/lib/players"
+import { cn } from "@/lib/utils"
 
 export default function InstancePlayersPage() {
   const { t } = useI18n()
@@ -14,19 +19,19 @@ export default function InstancePlayersPage() {
     instanceId,
     players,
     busy,
-    setBusy,
-    setError,
     canSeePlayers,
-    canEditPlayers,
     loadPlayers
   } = useInstance()
-  const [playerName, setPlayerName] = useState("")
+  const [filter, setFilter] = useState<PlayersFilter>("all")
 
-  useEffect(() => {
-    if (canSeePlayers) {
-      void loadPlayers()
-    }
-  }, [canSeePlayers, loadPlayers])
+  const summaries = useMemo(
+    () => resolvePlayerSummaries(players),
+    [players]
+  )
+  const filtered = useMemo(
+    () => filterPlayerSummaries(summaries, filter),
+    [summaries, filter]
+  )
 
   if (!canSeePlayers) {
     return (
@@ -36,27 +41,12 @@ export default function InstancePlayersPage() {
     )
   }
 
-  const runPlayerAction = async (
-    path: string,
-    body: Record<string, string>
-  ) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await apiFetch(`/api/instances/${instanceId}/players/${path}`, {
-        method: "POST",
-        body
-      })
-      setPlayerName("")
-      await loadPlayers()
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : t("instance.playerActionError")
-      )
-    } finally {
-      setBusy(false)
-    }
-  }
+  const filters: { id: PlayersFilter; label: string; variant: "secondary" | "primary" | "danger" }[] = [
+    { id: "all", label: t("instance.filterAll"), variant: "secondary" },
+    { id: "whitelist", label: t("instance.filterWhitelist"), variant: "primary" },
+    { id: "ban-ip", label: t("instance.filterBanIp"), variant: "danger" },
+    { id: "ban-uuid", label: t("instance.filterBanUuid"), variant: "danger" }
+  ]
 
   return (
     <section className="space-y-5" aria-label={t("instance.tabPlayers")}>
@@ -66,10 +56,18 @@ export default function InstancePlayersPage() {
         </p>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm text-muted">
-              {t("instance.onlineVia", { source: players.onlineSource })}
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">
+                {t("instance.playersListTitle")}
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                {t("instance.playersListHint")}
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                {t("instance.onlineVia", { source: players.onlineSource })}
+              </p>
+            </div>
             <Button
               size="sm"
               variant="secondary"
@@ -81,104 +79,45 @@ export default function InstancePlayersPage() {
             </Button>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            {(
-              [
-                [t("instance.playersOnline"), players.online],
-                [t("instance.playersOps"), players.ops],
-                [t("instance.playersWhitelist"), players.whitelist],
-                [t("instance.playersBanned"), players.banned]
-              ] as const
-            ).map(([title, list]) => (
-              <div key={title} className="glass-card rounded-2xl p-4">
-                <h2 className="font-medium text-foreground">{title}</h2>
-                <ul className="mt-2 space-y-1 text-sm text-muted">
-                  {list.length === 0 ? <li>{t("common.emDash")}</li> : null}
-                  {list.map((name) => (
-                    <li key={`${title}-${name}`}>{name}</li>
-                  ))}
-                </ul>
-              </div>
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label={t("instance.playersFiltersAria")}
+          >
+            {filters.map((item) => (
+              <Button
+                key={item.id}
+                size="sm"
+                variant={item.variant === "primary" ? "primary" : item.variant === "danger" ? "danger" : "secondary"}
+                aria-pressed={filter === item.id}
+                className={cn(
+                  filter === item.id &&
+                    "ring-2 ring-foreground/50 ring-offset-0"
+                )}
+                onClick={() => setFilter(item.id)}
+              >
+                {item.label}
+              </Button>
             ))}
           </div>
 
-          {canEditPlayers ? (
-            <div className="glass-card space-y-3 rounded-2xl p-4">
-              <Field label={t("instance.playerLabel")} htmlFor="player-name">
-                <Input
-                  id="player-name"
-                  value={playerName}
-                  onChange={(event) => setPlayerName(event.target.value)}
-                  placeholder={t("instance.playerPlaceholder")}
-                />
-              </Field>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  disabled={busy || !playerName.trim()}
-                  onClick={() =>
-                    void runPlayerAction("op", { name: playerName.trim() })
-                  }
-                >
-                  Op
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy || !playerName.trim()}
-                  onClick={() =>
-                    void runPlayerAction("deop", { name: playerName.trim() })
-                  }
-                >
-                  Deop
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy || !playerName.trim()}
-                  onClick={() =>
-                    void runPlayerAction("whitelist/add", {
-                      name: playerName.trim()
-                    })
-                  }
-                >
-                  WL +
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy || !playerName.trim()}
-                  onClick={() =>
-                    void runPlayerAction("whitelist/remove", {
-                      name: playerName.trim()
-                    })
-                  }
-                >
-                  WL −
-                </Button>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  disabled={busy || !playerName.trim()}
-                  onClick={() =>
-                    void runPlayerAction("ban", { name: playerName.trim() })
-                  }
-                >
-                  Ban
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy || !playerName.trim()}
-                  onClick={() =>
-                    void runPlayerAction("pardon", { name: playerName.trim() })
-                  }
-                >
-                  Pardon
-                </Button>
-              </div>
+          {filtered.length === 0 ? (
+            <div className="glass-card rounded-2xl px-4 py-8 text-center">
+              <h3 className="font-medium text-foreground">
+                {t("instance.playersEmpty")}
+              </h3>
             </div>
-          ) : null}
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((player) => (
+                <PlayerCard
+                  key={player.name}
+                  instanceId={instanceId}
+                  player={player}
+                />
+              ))}
+            </div>
+          )}
         </>
       )}
     </section>
