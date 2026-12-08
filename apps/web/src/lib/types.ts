@@ -166,10 +166,14 @@ export interface BackupItem {
   createdByEmail: string | null
   note: string | null
   warning?: string
+  stoppedServer?: boolean
+  message?: string
 }
 
 export interface BackupsResponse {
   backups: BackupItem[]
+  totalSizeBytes: number
+  count: number
 }
 
 export interface AuditEntry {

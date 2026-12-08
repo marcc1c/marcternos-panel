@@ -66,7 +66,9 @@ export default function InstanceDetailPage() {
   const [properties, setProperties] = useState<Record<string, string>>({})
   const [propertiesText, setPropertiesText] = useState("")
   const [backupList, setBackupList] = useState<BackupItem[]>([])
+  const [backupsTotalBytes, setBackupsTotalBytes] = useState(0)
   const [backupNote, setBackupNote] = useState("")
+  const [backupInfo, setBackupInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [configForm, setConfigForm] = useState({
     name: "",
@@ -186,6 +188,7 @@ export default function InstanceDetailPage() {
         `/api/instances/${instanceId}/backups`
       )
       setBackupList(data.backups ?? [])
+      setBackupsTotalBytes(data.totalSizeBytes ?? 0)
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "No se pudieron cargar los backups"
@@ -766,10 +769,20 @@ export default function InstanceDetailPage() {
         {tab === "backups" ? (
           <section className="space-y-4" aria-label="Backups">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-stone-600">
-                Copias en la carpeta backups de la instancia. Mejor con el servidor
-                parado.
-              </p>
+              <div className="space-y-1 text-sm text-stone-600">
+                <p>
+                  Al crear un backup se <strong className="font-medium text-stone-800">para el servidor</strong>{" "}
+                  automáticamente y se guarda un zip. Restaurar lo aplica sin
+                  descomprimir a mano y vuelve a arrancar.
+                </p>
+                <p>
+                  {backupList.length} backup{backupList.length === 1 ? "" : "s"} ·
+                  total carpeta:{" "}
+                  <strong className="font-medium text-stone-800">
+                    {formatBytes(backupsTotalBytes)}
+                  </strong>
+                </p>
+              </div>
               <Button
                 size="sm"
                 variant="secondary"
@@ -781,14 +794,31 @@ export default function InstanceDetailPage() {
               </Button>
             </div>
 
+            {backupInfo ? (
+              <p
+                className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200"
+                role="status"
+              >
+                {backupInfo}
+              </p>
+            ) : null}
+
             {canEditBackups ? (
               <form
                 className="flex flex-col gap-3 rounded-2xl bg-white/85 p-4 ring-1 ring-stone-200 sm:flex-row sm:items-end"
                 onSubmit={(event) => {
                   event.preventDefault()
+                  if (
+                    !window.confirm(
+                      "Se va a PARAR el servidor para crear un backup consistente. ¿Continuar?"
+                    )
+                  ) {
+                    return
+                  }
                   void (async () => {
                     setBusy(true)
                     setError(null)
+                    setBackupInfo(null)
                     try {
                       const created = await apiFetch<BackupItem>(
                         `/api/instances/${instanceId}/backups`,
@@ -798,9 +828,11 @@ export default function InstanceDetailPage() {
                         }
                       )
                       setBackupNote("")
-                      if (created.warning) {
-                        setError(created.warning)
-                      }
+                      setBackupInfo(
+                        created.message ??
+                          `Backup creado (${formatBytes(created.sizeBytes)})`
+                      )
+                      await loadInstance()
                       await loadBackups()
                     } catch (err) {
                       setError(
@@ -823,7 +855,7 @@ export default function InstanceDetailPage() {
                   />
                 </Field>
                 <Button type="submit" disabled={busy}>
-                  Crear backup
+                  Crear backup (para el server)
                 </Button>
               </form>
             ) : null}
@@ -842,8 +874,11 @@ export default function InstanceDetailPage() {
                   <div className="text-sm text-stone-700">
                     <p className="font-medium text-stone-900">{backup.fileName}</p>
                     <p>
-                      {(backup.sizeBytes / (1024 * 1024)).toFixed(1)} MB ·{" "}
-                      {new Date(backup.createdAt).toLocaleString()}
+                      Peso:{" "}
+                      <strong className="font-medium text-stone-900">
+                        {formatBytes(backup.sizeBytes)}
+                      </strong>{" "}
+                      · {new Date(backup.createdAt).toLocaleString()}
                       {backup.createdByEmail
                         ? ` · ${backup.createdByEmail}`
                         : ""}
@@ -857,7 +892,7 @@ export default function InstanceDetailPage() {
                       className="inline-flex items-center justify-center rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 ring-1 ring-stone-300 hover:bg-stone-50"
                       href={`${getApiBaseUrl()}/api/instances/${instanceId}/backups/${backup.id}/download`}
                     >
-                      Descargar
+                      Descargar zip
                     </a>
                     {canEditBackups ? (
                       <>
@@ -868,7 +903,7 @@ export default function InstanceDetailPage() {
                           onClick={() => {
                             if (
                               !window.confirm(
-                                "¿Restaurar este backup? Se parará el servidor y se sobrescribirán los datos (excepto la carpeta backups)."
+                                "¿Restaurar este backup automáticamente?\n\nSe sobrescribirán los datos del servidor (la carpeta de backups se conserva) y el servidor se arrancará al terminar."
                               )
                             ) {
                               return
@@ -876,10 +911,20 @@ export default function InstanceDetailPage() {
                             void (async () => {
                               setBusy(true)
                               setError(null)
+                              setBackupInfo(null)
                               try {
-                                await apiFetch(
+                                const result = await apiFetch<{
+                                  message?: string
+                                }>(
                                   `/api/instances/${instanceId}/backups/${backup.id}/restore`,
-                                  { method: "POST", body: {} }
+                                  {
+                                    method: "POST",
+                                    body: { startAfter: true }
+                                  }
+                                )
+                                setBackupInfo(
+                                  result.message ??
+                                    "Backup restaurado y servidor arrancado"
                                 )
                                 await loadInstance()
                                 await loadBackups()
@@ -895,7 +940,7 @@ export default function InstanceDetailPage() {
                             })()
                           }}
                         >
-                          Restaurar
+                          Restaurar y arrancar
                         </Button>
                         <Button
                           size="sm"
@@ -938,4 +983,19 @@ export default function InstanceDetailPage() {
       </div>
     </AppShell>
   )
+}
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return "0 B"
+  }
+  const units = ["B", "KB", "MB", "GB", "TB"]
+  let value = bytes
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit += 1
+  }
+  const digits = unit === 0 ? 0 : value >= 10 ? 1 : 2
+  return `${value.toFixed(digits)} ${units[unit]}`
 }

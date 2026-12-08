@@ -24,6 +24,7 @@ import type { Env } from "../env.js"
 import { createId } from "../lib/ids.js"
 import { notFound, validation } from "../lib/errors.js"
 import type { DockerService } from "./docker.js"
+import { getSettings } from "./settings.js"
 
 async function requireInstance(db: Db, id: string) {
   const [row] = await db.select().from(instances).where(eq(instances.id, id)).limit(1)
@@ -45,7 +46,28 @@ function backupFilePath(env: Env, instanceId: string, fileName: string) {
   return path.join(backupsDir(env, instanceId), fileName)
 }
 
-export async function listBackups(db: Db, instanceId: string) {
+async function folderSizeBytes(dir: string): Promise<number> {
+  try {
+    const entries = await readdir(dir, { withFileTypes: true })
+    let total = 0
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        total += await folderSizeBytes(full)
+        continue
+      }
+      if (entry.isFile()) {
+        const fileStat = await stat(full)
+        total += fileStat.size
+      }
+    }
+    return total
+  } catch {
+    return 0
+  }
+}
+
+export async function listBackups(db: Db, env: Env, instanceId: string) {
   await requireInstance(db, instanceId)
   const rows = await db
     .select()
@@ -53,15 +75,21 @@ export async function listBackups(db: Db, instanceId: string) {
     .where(eq(backups.instanceId, instanceId))
     .orderBy(desc(backups.createdAt))
 
+  const mapped = rows.map((row) => ({
+    id: row.id,
+    fileName: row.fileName,
+    sizeBytes: row.sizeBytes,
+    createdAt: row.createdAt.toISOString(),
+    createdByEmail: row.createdByEmail,
+    note: row.note
+  }))
+
+  const totalSizeBytes = await folderSizeBytes(backupsDir(env, instanceId))
+
   return {
-    backups: rows.map((row) => ({
-      id: row.id,
-      fileName: row.fileName,
-      sizeBytes: row.sizeBytes,
-      createdAt: row.createdAt.toISOString(),
-      createdByEmail: row.createdByEmail,
-      note: row.note
-    }))
+    backups: mapped,
+    totalSizeBytes,
+    count: mapped.length
   }
 }
 
@@ -74,6 +102,18 @@ export async function createBackup(
   note?: string
 ) {
   const row = await requireInstance(db, instanceId)
+
+  let stoppedServer = false
+  try {
+    const live = await docker.inspectStatus(row)
+    if (live.status === "running" || live.status === "starting") {
+      await docker.stopInstance(row)
+      stoppedServer = true
+    }
+  } catch {
+    // If Docker is unavailable, still attempt a filesystem zip.
+  }
+
   const id = createId("bk")
   const fileName = `${id}.zip`
   const dir = backupsDir(env, instanceId)
@@ -117,16 +157,6 @@ export async function createBackup(
     })
     .returning()
 
-  let warning: string | undefined
-  try {
-    const live = await docker.inspectStatus(row)
-    if (live.status === "running") {
-      warning = "Backup taken while server was running; prefer stopped for consistency"
-    }
-  } catch {
-    // ignore
-  }
-
   return {
     id: created!.id,
     fileName: created!.fileName,
@@ -134,7 +164,10 @@ export async function createBackup(
     createdAt: created!.createdAt.toISOString(),
     createdByEmail: created!.createdByEmail,
     note: created!.note,
-    warning
+    stoppedServer,
+    message: stoppedServer
+      ? "Servidor parado automáticamente y backup creado"
+      : "Backup creado (el servidor ya estaba parado)"
   }
 }
 
@@ -179,8 +212,10 @@ export async function restoreBackup(
   docker: DockerService,
   env: Env,
   instanceId: string,
-  backupId: string
+  backupId: string,
+  options?: { startAfter?: boolean }
 ) {
+  const startAfter = options?.startAfter !== false
   const instance = await requireInstance(db, instanceId)
   const row = await getBackupRow(db, instanceId, backupId)
   const zipPath = resolveBackupPath(env, instanceId, row.fileName)
@@ -235,7 +270,36 @@ export async function restoreBackup(
     })
     .where(eq(instances.id, instanceId))
 
-  return { ok: true as const, instanceId, backupId }
+  let started = false
+  let status: string = "stopped"
+  if (startAfter) {
+    const refreshed = await requireInstance(db, instanceId)
+    const settings = await getSettings(db, env)
+    const startResult = await docker.startInstance(refreshed, {
+      image: settings.mcImage
+    })
+    started = true
+    status = startResult.status
+    await db
+      .update(instances)
+      .set({
+        status: startResult.status,
+        containerId: startResult.containerId,
+        updatedAt: new Date()
+      })
+      .where(eq(instances.id, instanceId))
+  }
+
+  return {
+    ok: true as const,
+    instanceId,
+    backupId,
+    started,
+    status,
+    message: started
+      ? "Backup restaurado y servidor arrancado"
+      : "Backup restaurado (servidor parado)"
+  }
 }
 
 export function openBackupReadStream(env: Env, instanceId: string, fileName: string) {

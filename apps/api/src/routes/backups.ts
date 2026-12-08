@@ -26,7 +26,7 @@ export function registerBackupRoutes(
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.BACKUPS_VIEW, id)
-    return listBackups(deps.db, id)
+    return listBackups(deps.db, deps.env, id)
   })
 
   app.post("/api/instances/:id/backups", async (request, reply) => {
@@ -45,12 +45,25 @@ export function registerBackupRoutes(
       { userId: session.user.id, email: session.user.email },
       body.note
     )
+    if (created.stoppedServer) {
+      await writeAudit(deps.db, {
+        action: "instance.stop",
+        userId: session.user.id,
+        userEmail: session.user.email,
+        instanceId: id,
+        meta: { reason: "backup.create" }
+      })
+    }
     await writeAudit(deps.db, {
       action: "backup.create",
       userId: session.user.id,
       userEmail: session.user.email,
       instanceId: id,
-      meta: { backupId: created.id, note: body.note ?? null }
+      meta: {
+        backupId: created.id,
+        note: body.note ?? null,
+        stoppedServer: created.stoppedServer
+      }
     })
     return reply.code(201).send(created)
   })
@@ -75,19 +88,25 @@ export function registerBackupRoutes(
     const session = await requireSession(request, deps.auth, deps.db)
     const { id, backupId } = request.params as { id: string; backupId: string }
     assertPermission(session.grants, PERMISSIONS.BACKUPS_MANAGE, id)
+    const body =
+      request.body && typeof request.body === "object"
+        ? (request.body as { startAfter?: boolean })
+        : {}
+    const startAfter = body.startAfter !== false
     const result = await restoreBackup(
       deps.db,
       deps.docker,
       deps.env,
       id,
-      backupId
+      backupId,
+      { startAfter }
     )
     await writeAudit(deps.db, {
       action: "backup.restore",
       userId: session.user.id,
       userEmail: session.user.email,
       instanceId: id,
-      meta: { backupId }
+      meta: { backupId, startAfter }
     })
     return result
   })

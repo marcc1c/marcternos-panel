@@ -15,7 +15,7 @@ Dudas aparcadas para no bloquear el desarrollo. Resolver cuando el owner pregunt
 11. ~~**Gamerules UI**~~ — hecha en slice 7 (RCON).
 12. **RCON password** — hoy se deriva de `AUTH_SECRET`; ¿exponer setting por instancia?
 13. **UUIDs reales en ops/whitelist offline** — al editar JSON sin RCON se usa UUID placeholder; online RCON es el camino preferido.
-14. **Backups en caliente** — zip con servidor running es best-effort; ideal parar antes.
+14. ~~**Backups en caliente**~~ — create backup ahora para el servidor con confirmación en UI; restore descomprime solo en servidor y arranca.
 15. **db:push obligatorio** — slices 4–6: `backups`, `audit_logs`, `panel_settings`, `version_catalog_cache`, `instances.jvmArgs`. Slice 7 no cambia schema.
 16. **Edición binaria / archivos >1MB** — el editor de texto corta a 1MB; usar download/upload para binarios grandes.
 17. **Cambiar BASE_URL desde UI** — intencionadamente bloqueado; requiere `.env` + reinicio (cookies/auth).
