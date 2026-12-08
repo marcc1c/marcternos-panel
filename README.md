@@ -92,12 +92,19 @@ Redis opcional: `docker compose --profile redis up -d`
 
 Vanilla, Paper, Purpur, Fabric, Forge, Quilt, Spigot (`TYPE` itzg).
 
+## Ops por instancia (`/servers/[id]`)
+
+- Consola: logs + comando (RCON / `rcon-cli`)
+- Jugadores: online, op/deop, whitelist, ban/pardon
+- `server.properties` editor básico
+
 ## Documentación
 
 - [Product brief](docs/product-brief.md)
 - [Matriz RBAC](docs/rbac-matrix.md)
 - [API contract v1](docs/api-contract-v1.md)
 - [API delta slice 2](docs/api-contract-v1-slice2.md)
+- [API delta slice 3](docs/api-contract-v1-slice3.md)
 - [Open questions](docs/open-questions.md)
 
 ## Versión

@@ -12,3 +12,6 @@ Dudas aparcadas para no bloquear el desarrollo. Resolver cuando el owner pregunt
 8. **Dockerode en Windows npipe** — el código asume `DOCKER_SOCKET` tipo Unix; en Windows nativo haría falta `//./pipe/docker_engine` o desarrollar solo vía Linux/NAS/WSL.
 9. **API_BASE_URL en producción** — debe ser la URL pública del **panel** (`http://<nas-ip>:3847`) cuando se usa el proxy Next.
 10. **Prueba E2E login+start en NAS** — pendiente de ejecución en hardware real del usuario.
+11. **Gamerules UI** — aparcadas en slice 3; se pueden cambiar vía consola (`gamerule …`) hasta un editor dedicado.
+12. **RCON password** — hoy se deriva de `AUTH_SECRET`; ¿exponer setting por instancia?
+13. **UUIDs reales en ops/whitelist offline** — al editar JSON sin RCON se usa UUID placeholder; online RCON es el camino preferido.
