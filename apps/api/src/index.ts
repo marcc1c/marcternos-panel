@@ -104,17 +104,10 @@ async function main() {
   registerCatalogRoutes(app, { auth, db })
   registerSettingsRoutes(app, { auth, db, env })
 
+  // Fast path before listen: Postgres up + additive DDL (backups, etc.).
+  // Do NOT block listen on drizzle-kit push — on NAS that can take minutes and
+  // makes web proxy fail with "Cannot reach API at http://api:3848".
   await waitForDb(sql, app.log)
-  if (env.RUN_DB_PUSH) {
-    try {
-      await runDbPush(app.log)
-    } catch (error) {
-      app.log.error(
-        { err: error },
-        "RUN_DB_PUSH failed — continuing with migrate fallback if possible"
-      )
-    }
-  }
   await ensureSchema(db, sql, app.log)
   await seedOwnerIfNeeded(db, env, app.log)
   startBackupScheduler(db, docker, env, app.log)
@@ -123,6 +116,15 @@ async function main() {
     port: env.API_PORT,
     host: env.API_HOST
   })
+
+  if (env.RUN_DB_PUSH) {
+    void runDbPush(app.log).catch((error) => {
+      app.log.error(
+        { err: error },
+        "RUN_DB_PUSH failed after listen — panel stays up; check schema if features break"
+      )
+    })
+  }
 }
 
 main().catch((error) => {

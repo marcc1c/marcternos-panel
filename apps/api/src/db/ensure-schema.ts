@@ -156,10 +156,19 @@ async function ensureRequiredPanelObjects(
   `)
 
   const required = ["backups", "audit_logs", "panel_settings", "version_catalog_cache"]
+  const missing: string[] = []
   for (const table of required) {
     if (!(await tableExists(sql, table))) {
-      throw new Error(`Required table "${table}" is still missing after ensureRequiredPanelObjects`)
+      missing.push(table)
     }
+  }
+
+  if (missing.length > 0) {
+    log.error(
+      { missing },
+      "Required panel tables still missing — backups/audit may 500 until DDL succeeds"
+    )
+    return
   }
 
   log.info({ tables: required }, "Required panel tables present")

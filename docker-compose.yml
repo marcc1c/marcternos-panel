@@ -99,10 +99,11 @@ services:
           "-e",
           "fetch('http://127.0.0.1:3848/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
         ]
-      interval: 15s
+      interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 90s
+      retries: 18
+      # Listen no longer waits for drizzle-kit push; still allow slow disks / ensureSchema
+      start_period: 120s
 
   web:
     build:
@@ -123,9 +124,11 @@ services:
       NEXT_PUBLIC_PANEL_VERSION: ${NEXT_PUBLIC_PANEL_VERSION:-0.1.0}
     ports:
       - "${PANEL_PORT:-3847}:3000"
+    # service_started (not healthy): panel can boot while API finishes schema;
+    # proxy retries cover the short race. Healthy-only blocked login for minutes.
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test:
         [
@@ -137,4 +140,4 @@ services:
       interval: 20s
       timeout: 5s
       retries: 10
-      start_period: 60s
+      start_period: 45s

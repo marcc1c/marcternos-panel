@@ -73,22 +73,37 @@ async function proxyRequest(
     body = await request.arrayBuffer()
   }
 
-  let upstream: Response
-  try {
-    upstream = await fetch(targetUrl, {
-      method,
-      headers,
-      body: hasBody ? body : undefined,
-      redirect: "manual"
-    })
-  } catch (error) {
+  // Retry briefly — API often listens a few seconds after web on NAS boot
+  // (schema ensure / slow disks), and a single fetch failed becomes a login 502.
+  const maxAttempts = 5
+  let upstream: Response | null = null
+  let lastError: unknown = null
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      upstream = await fetch(targetUrl, {
+        method,
+        headers,
+        body: hasBody && body ? body.slice(0) : undefined,
+        redirect: "manual"
+      })
+      lastError = null
+      break
+    } catch (error) {
+      lastError = error
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 200 * attempt))
+      }
+    }
+  }
+
+  if (!upstream) {
     const message =
-      error instanceof Error ? error.message : "API upstream unreachable"
+      lastError instanceof Error ? lastError.message : "API upstream unreachable"
     return NextResponse.json(
       {
         error: {
           code: "API_UNREACHABLE",
-          message: `Cannot reach API at ${getInternalApiBase()} (${message}). Check api container logs and schema migrate/db:push.`
+          message: `Cannot reach API at ${getInternalApiBase()} (${message}). Is marcternos-api up? Check: docker compose logs --tail=80 api`
         }
       },
       { status: 502 }
