@@ -8,10 +8,14 @@ import { assertPermission } from "../services/permissions.js"
 import type { DockerService } from "../services/docker.js"
 import { getInstanceLogs, sendConsoleCommand } from "../services/console.js"
 import {
+  banIpPlayer,
   banPlayer,
   deopPlayer,
+  getPlayerDetail,
+  kickPlayer,
   listPlayers,
   opPlayer,
+  pardonIpPlayer,
   pardonPlayer,
   whitelistAdd,
   whitelistRemove
@@ -54,6 +58,19 @@ export function registerOpsRoutes(
     return listPlayers(deps.db, deps.docker, deps.env, id)
   })
 
+  app.get("/api/instances/:id/players/:name", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id, name } = request.params as { id: string; name: string }
+    assertPermission(session.grants, PERMISSIONS.PLAYERS_VIEW, id)
+    return getPlayerDetail(
+      deps.db,
+      deps.docker,
+      deps.env,
+      id,
+      decodeURIComponent(name)
+    )
+  })
+
   app.post("/api/instances/:id/players/op", async (request) => {
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
@@ -94,6 +111,54 @@ export function registerOpsRoutes(
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
     return pardonPlayer(deps.db, deps.docker, deps.env, id, bodyObject(request))
+  })
+
+  app.post("/api/instances/:id/players/kick", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
+    const body = bodyObject(request)
+    const result = await kickPlayer(deps.db, deps.docker, deps.env, id, body)
+    await writeAudit(deps.db, {
+      action: "players.kick",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: id,
+      meta: { name: body.name, reason: body.reason }
+    })
+    return result
+  })
+
+  app.post("/api/instances/:id/players/ban-ip", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
+    const body = bodyObject(request)
+    const result = await banIpPlayer(deps.db, deps.docker, deps.env, id, body)
+    await writeAudit(deps.db, {
+      action: "players.ban_ip",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: id,
+      meta: { ip: result.ip, name: result.name }
+    })
+    return result
+  })
+
+  app.post("/api/instances/:id/players/pardon-ip", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
+    const body = bodyObject(request)
+    const result = await pardonIpPlayer(deps.db, deps.docker, deps.env, id, body)
+    await writeAudit(deps.db, {
+      action: "players.pardon_ip",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: id,
+      meta: { ip: result.ip, name: result.name }
+    })
+    return result
   })
 
   app.get("/api/instances/:id/properties", async (request) => {
