@@ -26,6 +26,7 @@ import {
   type ConsoleCommandResponse,
   type InstanceSoftware
 } from "@/lib/types"
+import { copyToClipboard } from "@/lib/utils"
 
 export default function InstanceDashboardPage() {
   const { t } = useI18n()
@@ -128,7 +129,7 @@ export default function InstanceDashboardPage() {
 
   const handleCopyAddress = async () => {
     try {
-      await navigator.clipboard.writeText(address)
+      await copyToClipboard(address)
       setCopyNote(t("instance.copied"))
       window.setTimeout(() => setCopyNote(null), 1600)
     } catch {
@@ -139,7 +140,7 @@ export default function InstanceDashboardPage() {
 
   const handleCopyConsole = async () => {
     try {
-      await navigator.clipboard.writeText(
+      await copyToClipboard(
         visibleLogs.length > 0 ? visibleLogs.join("\n") : ""
       )
       flashConsoleNote(t("instance.consoleCopied"))
