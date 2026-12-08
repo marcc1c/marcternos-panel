@@ -20,7 +20,12 @@ async function proxyRequest(
     "accept-language",
     "content-type",
     "cookie",
-    "authorization"
+    "authorization",
+    "origin",
+    "referer",
+    "sec-fetch-site",
+    "sec-fetch-mode",
+    "sec-fetch-dest"
   ]
 
   for (const name of forwardHeaders) {
@@ -28,6 +33,19 @@ async function proxyRequest(
     if (value) {
       headers.set(name, value)
     }
+  }
+
+  const host = request.headers.get("host")
+  if (host) {
+    headers.set("x-forwarded-host", host)
+  }
+  headers.set(
+    "x-forwarded-proto",
+    request.nextUrl.protocol.replace(":", "") || "http"
+  )
+  const forwardedFor = request.headers.get("x-forwarded-for")
+  if (forwardedFor) {
+    headers.set("x-forwarded-for", forwardedFor)
   }
 
   const method = request.method.toUpperCase()
@@ -38,12 +56,27 @@ async function proxyRequest(
     body = await request.arrayBuffer()
   }
 
-  const upstream = await fetch(targetUrl, {
-    method,
-    headers,
-    body: hasBody ? body : undefined,
-    redirect: "manual"
-  })
+  let upstream: Response
+  try {
+    upstream = await fetch(targetUrl, {
+      method,
+      headers,
+      body: hasBody ? body : undefined,
+      redirect: "manual"
+    })
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "API upstream unreachable"
+    return NextResponse.json(
+      {
+        error: {
+          code: "API_UNREACHABLE",
+          message: `Cannot reach API at ${getInternalApiBase()} (${message}). Check api container logs and schema migrate/db:push.`
+        }
+      },
+      { status: 502 }
+    )
+  }
 
   const responseHeaders = new Headers()
   upstream.headers.forEach((value, key) => {

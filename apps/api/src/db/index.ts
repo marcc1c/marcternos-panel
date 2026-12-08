@@ -3,16 +3,18 @@ import postgres from "postgres"
 import type { Env } from "../env.js"
 import * as schema from "./schema.js"
 
-export type Db = ReturnType<typeof createDb>
+export type SqlClient = ReturnType<typeof postgres>
 
-/** Create a Drizzle client bound to the process DATABASE_URL. */
 export function createDb(env: Env) {
-  const client = postgres(env.DATABASE_URL, {
+  const sql = postgres(env.DATABASE_URL, {
     max: 10,
     prepare: false
   })
 
-  return drizzle(client, { schema })
+  const db = drizzle(sql, { schema })
+  return { db, sql }
 }
+
+export type Db = ReturnType<typeof createDb>["db"]
 
 export { schema }

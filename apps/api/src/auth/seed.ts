@@ -10,14 +10,43 @@ import { account, permissionGrants, user } from "../db/schema.js"
 import type { Env } from "../env.js"
 import { createId } from "../lib/ids.js"
 
+function isMissingRelationError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false
+  }
+
+  const code = "code" in error ? String(error.code) : ""
+  const message =
+    error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase()
+
+  return (
+    code === "42P01" ||
+    message.includes("does not exist") ||
+    (message.includes("relation") && message.includes("user"))
+  )
+}
+
 /** Seed the first Owner when the user table is empty. */
 export async function seedOwnerIfNeeded(db: Db, env: Env, log: {
   info: (obj: unknown, msg?: string) => void
   warn: (obj: unknown, msg?: string) => void
+  error?: (obj: unknown, msg?: string) => void
 }): Promise<void> {
-  const [{ count }] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(user)
+  let count = 0
+  try {
+    const [row] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(user)
+    count = row?.count ?? 0
+  } catch (error) {
+    if (isMissingRelationError(error)) {
+      const message =
+        "Auth tables missing — apply schema with db:push or restart after migrate"
+      log.error?.({ err: error }, message)
+      throw new Error(message)
+    }
+    throw error
+  }
 
   if (count > 0) {
     log.info({ count }, "Owner seed skipped — users already exist")

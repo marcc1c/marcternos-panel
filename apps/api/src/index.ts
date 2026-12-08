@@ -4,6 +4,7 @@ import cookie from "@fastify/cookie"
 import { PANEL_VERSION } from "@marcternos/shared"
 import { createAuth } from "./auth/index.js"
 import { seedOwnerIfNeeded } from "./auth/seed.js"
+import { ensureSchema } from "./db/ensure-schema.js"
 import { createDb } from "./db/index.js"
 import { loadEnv } from "./env.js"
 import { ApiError, errorBody } from "./lib/errors.js"
@@ -23,7 +24,7 @@ import { startBackupScheduler } from "./services/backups.js"
 
 async function main() {
   const env = loadEnv()
-  const db = createDb(env)
+  const { db, sql } = createDb(env)
   const auth = createAuth(db, env)
   const docker = createDockerService(env)
 
@@ -70,7 +71,7 @@ async function main() {
     version: PANEL_VERSION
   }))
 
-  registerAuthRoutes(app, auth, db)
+  registerAuthRoutes(app, auth, db, env)
   registerMeRoutes(app, { auth, db })
   registerUserRoutes(app, { auth, db })
   registerInstanceRoutes(app, { auth, db, env, docker })
@@ -82,6 +83,7 @@ async function main() {
   registerCatalogRoutes(app, { auth, db })
   registerSettingsRoutes(app, { auth, db, env })
 
+  await ensureSchema(db, sql, app.log)
   await seedOwnerIfNeeded(db, env, app.log)
   startBackupScheduler(db, docker, env, app.log)
 

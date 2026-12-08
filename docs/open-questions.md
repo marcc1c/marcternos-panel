@@ -16,7 +16,7 @@ Dudas aparcadas para no bloquear el desarrollo. Resolver cuando el owner pregunt
 12. **RCON password** — hoy se deriva de `AUTH_SECRET`; ¿exponer setting por instancia?
 13. **UUIDs reales en ops/whitelist offline** — al editar JSON sin RCON se usa UUID placeholder; online RCON es el camino preferido.
 14. ~~**Backups en caliente**~~ — create backup ahora para el servidor con confirmación en UI; restore descomprime solo en servidor y arranca.
-15. **db:push obligatorio** — slices 4–6: `backups`, `audit_logs`, `panel_settings`, `version_catalog_cache`, `instances.jvmArgs`. Slice 7 no cambia schema.
+15. **Schema en NAS** — la API corre migraciones Drizzle al boot si falta la tabla `user`. En DBs ya creadas con `db:push`, el migrate se omite; para columnas nuevas en entornos push-only sigue haciendo falta `db:push` o una migración nueva.
 16. **Edición binaria / archivos >1MB** — el editor de texto corta a 1MB; usar download/upload para binarios grandes.
 17. **Cambiar BASE_URL desde UI** — intencionadamente bloqueado; requiere `.env` + reinicio (cookies/auth).
 18. **Catálogo Forge/Quilt builds** — hoy se listan versiones de juego Mojang; el loader concreto lo resuelve itzg con `VERSION`/`TYPE`.

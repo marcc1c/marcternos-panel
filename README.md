@@ -84,9 +84,56 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
+Al arrancar, la API aplica migraciones Drizzle si la tabla `user` no existe y siembra el Owner. En deploys antiguos hechos solo con `db:push`, el migrate se omite (schema ya presente).
+
 Abre `http://<IP-NAS>:3847` → login Owner.
 
 Redis opcional: `docker compose --profile redis up -d`
+
+### Diagnóstico login HTTP 500 (NAS)
+
+Orden recomendado:
+
+1. **Estado de contenedores**
+   ```bash
+   cd /volume1/docker/marcternos
+   docker compose ps
+   docker compose logs --tail=80 api
+   docker compose logs --tail=40 web
+   ```
+2. **Health API** (desde el NAS)
+   ```bash
+   curl -sS http://127.0.0.1:3848/health
+   curl -sS http://127.0.0.1:3847/api/auth/ok || true
+   ```
+3. **Schema / seed** — si en logs de `api` aparece `relation "user" does not exist`, `Database migrate failed`, `Auth tables missing`, o el contenedor reinicia en bucle:
+   ```bash
+   # Rebuild + restart so ensureSchema/migrate + seedOwner corren al boot
+   docker compose up -d --build api
+   docker compose logs --tail=120 api
+   # Busca: "Applying database migrations", "Seeded Owner user", o el error exacto
+   ```
+   Comprobar tablas:
+   ```bash
+   docker compose exec -T postgres \
+     psql -U "${POSTGRES_USER:-marcternos}" -d "${POSTGRES_DB:-marcternos}" \
+     -c '\dt'
+   ```
+   Desarrollo local (Postgres accesible desde el host):
+   ```bash
+   pnpm --filter @marcternos/api db:push
+   ```
+4. **Comprobar Owner sembrado**
+   ```bash
+   docker compose exec -T postgres \
+     psql -U "${POSTGRES_USER:-marcternos}" -d "${POSTGRES_DB:-marcternos}" \
+     -c 'select email, "rolePreset" from "user";'
+   ```
+   Si la tabla está vacía: reinicia `api` (seed solo corre con 0 users) tras confirmar `OWNER_EMAIL` / `OWNER_PASSWORD` en `.env`.
+5. **URLs públicas**
+   - `BASE_URL` y `API_BASE_URL` = `http://<IP-NAS>:3847` (mismo origen que el navegador)
+   - `API_INTERNAL_URL=http://api:3848` (solo red Docker, servicio `web`)
+   - Tras cambiar `.env`: `docker compose up -d api web`
 
 ## Softwares soportados (create)
 

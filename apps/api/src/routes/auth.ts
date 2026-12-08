@@ -1,13 +1,16 @@
 import type { FastifyInstance } from "fastify"
 import type { Auth } from "../auth/index.js"
 import type { Db } from "../db/index.js"
+import type { Env } from "../env.js"
+import { resolveApiBaseUrl } from "../env.js"
 import { writeAudit } from "../services/audit.js"
 
 /** Mount Better Auth under /api/auth/* using the Web Request bridge. */
 export function registerAuthRoutes(
   app: FastifyInstance,
   auth: Auth,
-  db: Db
+  db: Db,
+  env: Env
 ): void {
   app.route({
     method: ["GET", "POST", "PUT", "PATCH", "DELETE"],
@@ -16,9 +19,16 @@ export function registerAuthRoutes(
       rawBody: true
     },
     handler: async (request, reply) => {
-      const host = request.headers.host ?? "localhost"
-      const protocol = request.protocol || "http"
-      const url = `${protocol}://${host}${request.raw.url ?? request.url}`
+      // Prefer public panel origin (BASE_URL / API_BASE_URL). Behind the Next
+      // proxy Host is often `api:3848`, which breaks Better Auth baseURL checks.
+      const forwardedHost = request.headers["x-forwarded-host"]
+      const forwardedProto = request.headers["x-forwarded-proto"]
+      const publicBase = resolveApiBaseUrl(env)
+      const path = request.raw.url ?? request.url
+      const url =
+        typeof forwardedHost === "string" && forwardedHost.length > 0
+          ? `${typeof forwardedProto === "string" && forwardedProto.length > 0 ? forwardedProto : "http"}://${forwardedHost}${path}`
+          : `${publicBase}${path.startsWith("/") ? path : `/${path}`}`
 
       const headers = new Headers()
       for (const [key, value] of Object.entries(request.headers)) {
