@@ -27,9 +27,9 @@ El panel web está en **español (por defecto)** e **inglés**. Cambia el idioma
 
 El navegador habla **solo con el panel** (`:3847`). Next.js hace proxy de `/api/*` a la API (`API_INTERNAL_URL`) para cookies same-origin.
 
-## Arranque local (desarrollo)
+## Arranque local (Docker unificado — recomendado)
 
-### 1. Dependencias
+Postgres + API + panel en **un solo** proyecto Compose (`name: marcternos`).
 
 ```bash
 cp .env.example .env
@@ -40,38 +40,39 @@ Edita al menos:
 - `AUTH_SECRET` (≥32 caracteres)
 - `OWNER_EMAIL` / `OWNER_PASSWORD`
 - `POSTGRES_PASSWORD`
-- `DATABASE_URL` → si Postgres va en compose: deja el host `postgres`; si solo levantas Postgres y corres API en host, usa `127.0.0.1`
+- `DATABASE_URL` → host `postgres` (el override local también lo fuerza)
+- `HOST_DATA_ROOT` → **ruta absoluta** del host (ej. `C:/Users/tú/.../Marcternos2/data`)
+- `HOST_POSTGRES_DATA` → opcional; por defecto `./data/postgres` vía `docker-compose.local.yml`
+- `DOCKER_SOCKET=/var/run/docker.sock` (Docker Desktop / Linux). Solo si corres la API con pnpm nativo en Windows: `//./pipe/docker_engine`
 
-Defaults útiles ya en `.env.example`:
+```bash
+pnpm compose:up
+# builds api then web (sequential — más estable en Docker Desktop Windows),
+# luego: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --no-build
+```
 
-- `NEXT_PUBLIC_API_URL=` (vacío → same-origin `/api`; **debe quedarse vacío** en Docker/NAS)
-- `API_BASE_URL=http://localhost:3847` (Better Auth / cookies)
-- `API_INTERNAL_URL=http://api:3848` (Docker/NAS). En dev local con API en host: `http://localhost:3848`
+- Panel: http://localhost:3847  
+- API health: http://localhost:3848/health  
+- Login Owner: `OWNER_EMAIL` / `OWNER_PASSWORD`  
+- Parar: `pnpm compose:down` · estado: `pnpm compose:ps` · logs: `pnpm compose:logs`
+
+El override local publica Postgres `:5432` (útil para depurar) y no se usa en el NAS.
+
+### Alternativa: hot-reload con pnpm
+
+Solo Postgres en Docker; API/web en host:
 
 ```bash
 pnpm install
 pnpm --filter @marcternos/shared build
-```
-
-### 2. Base de datos
-
-Levanta Postgres (compose solo DB o stack completo):
-
-```bash
-docker compose up -d postgres
-# espera healthy
-pnpm --filter @marcternos/api db:push
-```
-
-### 3. API + Web
-
-```bash
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d postgres
+# En .env: DATABASE_URL=…@127.0.0.1:5432/… y API_INTERNAL_URL=http://localhost:3848
+pnpm --filter @marcternos/api db:push   # si hace falta
 pnpm dev
 ```
 
 - Panel: http://localhost:3847  
-- Login Owner: `OWNER_EMAIL` / `OWNER_PASSWORD`  
-- Health API directa (opcional): http://localhost:3848/health  
+- Health API: http://localhost:3848/health  
 
 Al arrancar la API vacía se **siembra el Owner** automáticamente.
 

@@ -5,6 +5,10 @@
 #   api       — Fastify + Docker socket + DATA_ROOT bind
 #   web       — Next.js panel (proxies /api → api:3848)
 #
+# Local (same project): docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#   or: pnpm compose:up
+# NAS: docker compose up -d --build  (this file only — do not merge .local)
+#
 # Minecraft servers are EXTRA containers created by the API (itzg), not compose
 # services. They bind HOST_DATA_ROOT/<instanceId>:/data as uid 1000.
 #

@@ -1,10 +1,37 @@
-# Local override: publish Postgres so host API can connect.
-# Usage: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d postgres
-# Keep NAS deploy on docker-compose.yml alone (no host 5432).
+# Local full stack (Windows / laptop): same project as NAS compose.
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#   pnpm compose:up
+#
+# NAS deploy: use docker-compose.yml alone (no 5432 publish, NAS volume paths).
+#
+# Docker Desktop (Windows): leave DOCKER_SOCKET=/var/run/docker.sock — the API
+# container is Linux and sees the Desktop-injected socket. Native host pnpm
+# would need //./pipe/docker_engine (see docs/open-questions.md).
+
+name: marcternos
 
 services:
   postgres:
     ports:
       - "5432:5432"
     volumes:
-      - ${HOST_DATA_ROOT:-./data}/postgres:/var/lib/postgresql/data
+      - ${HOST_POSTGRES_DATA:-./data/postgres}:/var/lib/postgresql/data
+
+  api:
+    environment:
+      # Force compose DNS even if .env still has 127.0.0.1 for host pnpm.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-marcternos}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-marcternos}
+      # Absolute host path so itzg bind mounts resolve on Docker Desktop.
+      HOST_DATA_ROOT: ${HOST_DATA_ROOT}
+      DOCKER_SOCKET: ${DOCKER_SOCKET:-/var/run/docker.sock}
+      DATA_ROOT: ${DATA_ROOT:-/data}
+      RUN_DB_PUSH: ${RUN_DB_PUSH:-true}
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - ${HOST_DATA_ROOT:-./data}:${DATA_ROOT:-/data}
+
+  web:
+    environment:
+      API_INTERNAL_URL: http://api:3848
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
