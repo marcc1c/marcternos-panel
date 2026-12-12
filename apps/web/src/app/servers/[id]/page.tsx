@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react"
 import {
   Activity,
   Boxes,
+  Check,
   Copy,
   Cpu,
   Eraser,
@@ -55,13 +56,56 @@ export default function InstanceDashboardPage() {
 
   const [command, setCommand] = useState("")
   const [commandOutput, setCommandOutput] = useState<string | null>(null)
-  const [copyNote, setCopyNote] = useState<string | null>(null)
+  const [addressCopied, setAddressCopied] = useState(false)
+  const [consoleCopied, setConsoleCopied] = useState(false)
+  const [copyStatus, setCopyStatus] = useState<string | null>(null)
   const [consoleNote, setConsoleNote] = useState<string | null>(null)
   const [consolePaused, setConsolePaused] = useState(false)
   const [clearedView, setClearedView] = useState(false)
   const [host, setHost] = useState("localhost")
   const consoleRef = useRef<HTMLPreElement>(null)
   const stickToBottom = useRef(true)
+  const addressCopyTimer = useRef<number | null>(null)
+  const consoleCopyTimer = useRef<number | null>(null)
+  const copyStatusTimer = useRef<number | null>(null)
+
+  const COPY_FEEDBACK_MS = 1500
+
+  const clearTimer = (timerRef: { current: number | null }) => {
+    if (timerRef.current != null) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }
+
+  const flashCopied = (
+    setCopied: (value: boolean) => void,
+    timerRef: { current: number | null }
+  ) => {
+    setCopied(true)
+    clearTimer(timerRef)
+    timerRef.current = window.setTimeout(() => {
+      setCopied(false)
+      timerRef.current = null
+    }, COPY_FEEDBACK_MS)
+  }
+
+  const flashCopyStatus = (message: string) => {
+    setCopyStatus(message)
+    clearTimer(copyStatusTimer)
+    copyStatusTimer.current = window.setTimeout(() => {
+      setCopyStatus(null)
+      copyStatusTimer.current = null
+    }, COPY_FEEDBACK_MS)
+  }
+
+  useEffect(() => {
+    return () => {
+      clearTimer(addressCopyTimer)
+      clearTimer(consoleCopyTimer)
+      clearTimer(copyStatusTimer)
+    }
+  }, [])
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -144,11 +188,12 @@ export default function InstanceDashboardPage() {
   const handleCopyAddress = async () => {
     try {
       await copyToClipboard(address)
-      setCopyNote(t("instance.copied"))
-      window.setTimeout(() => setCopyNote(null), 1600)
+      flashCopied(setAddressCopied, addressCopyTimer)
+      flashCopyStatus(t("instance.copied"))
     } catch {
-      setCopyNote(t("instance.copyFailed"))
-      window.setTimeout(() => setCopyNote(null), 1600)
+      setAddressCopied(false)
+      clearTimer(addressCopyTimer)
+      flashCopyStatus(t("instance.copyFailed"))
     }
   }
 
@@ -157,9 +202,12 @@ export default function InstanceDashboardPage() {
       await copyToClipboard(
         visibleLogs.length > 0 ? visibleLogs.join("\n") : ""
       )
-      flashConsoleNote(t("instance.consoleCopied"))
+      flashCopied(setConsoleCopied, consoleCopyTimer)
+      flashCopyStatus(t("instance.consoleCopied"))
     } catch {
-      flashConsoleNote(t("instance.copyFailed"))
+      setConsoleCopied(false)
+      clearTimer(consoleCopyTimer)
+      flashCopyStatus(t("instance.copyFailed"))
     }
   }
 
@@ -203,6 +251,9 @@ export default function InstanceDashboardPage() {
 
   return (
     <div className="space-y-6">
+      <span className="sr-only" role="status" aria-live="polite">
+        {copyStatus ?? ""}
+      </span>
       <section className="space-y-3" aria-label={t("instance.resourcesAria")}>
         <div className="grid gap-3 sm:grid-cols-3">
           <article className="glass-card rounded-2xl border-l-4 border-l-accent p-4">
@@ -301,20 +352,23 @@ export default function InstanceDashboardPage() {
                   <p className="truncate font-mono text-base font-bold text-foreground">
                     {address}
                   </p>
-                  {copyNote ? (
-                    <p className="mt-1 text-xs text-accent-fg" role="status">
-                      {copyNote}
-                    </p>
-                  ) : null}
                 </div>
               </div>
               <Button
                 size="sm"
                 variant="secondary"
                 onClick={() => void handleCopyAddress()}
-                aria-label={t("instance.copyAddress")}
+                aria-label={
+                  addressCopied
+                    ? t("instance.copied")
+                    : t("instance.copyAddress")
+                }
               >
-                <Copy className="size-3.5" aria-hidden />
+                {addressCopied ? (
+                  <Check className="size-3.5 text-emerald-500" aria-hidden />
+                ) : (
+                  <Copy className="size-3.5" aria-hidden />
+                )}
               </Button>
             </div>
           </article>
@@ -421,9 +475,17 @@ export default function InstanceDashboardPage() {
                 size="sm"
                 variant="secondary"
                 onClick={() => void handleCopyConsole()}
-                aria-label={t("instance.copyConsoleAria")}
+                aria-label={
+                  consoleCopied
+                    ? t("instance.consoleCopied")
+                    : t("instance.copyConsoleAria")
+                }
               >
-                <Copy className="size-3.5" aria-hidden />
+                {consoleCopied ? (
+                  <Check className="size-3.5 text-emerald-500" aria-hidden />
+                ) : (
+                  <Copy className="size-3.5" aria-hidden />
+                )}
                 {t("instance.copyConsole")}
               </Button>
               <Button
