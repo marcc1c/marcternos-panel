@@ -3,13 +3,20 @@ import { constants as fsConstants } from "node:fs"
 import path from "node:path"
 import Docker from "dockerode"
 import type { Env } from "../env.js"
-import { ApiError, conflict, dockerUnavailable, internal } from "../lib/errors.js"
+import {
+  ApiError,
+  conflict,
+  dockerUnavailable,
+  internal,
+  validation
+} from "../lib/errors.js"
 import {
   ensureInstanceDataDir,
   MC_PROCESS_GID,
   MC_PROCESS_UID
 } from "../lib/instance-data-dir.js"
 import type { InstanceRow } from "../db/schema.js"
+import { resolveMcMemoryBudget } from "../lib/memory.js"
 
 function dockerErrorMessage(error: unknown): string {
   if (error instanceof Error) {
@@ -31,6 +38,31 @@ function isPortConflictError(message: string): boolean {
 /** Same secret slice used for ENABLE_RCON / rcon-cli — keep create + exec aligned. */
 function rconPassword(env: Env): string {
   return env.AUTH_SECRET.slice(0, 24)
+}
+
+/** Cache resolved MC version — avoids docker logs on every stats poll. */
+const resolvedVersionCache = new Map<
+  string,
+  { version: string | null; expiresAt: number }
+>()
+const RESOLVED_VERSION_TTL_MS = 5 * 60 * 1000
+
+/** Docker-safe slug from world/server display name. */
+function slugifyWorldName(raw: string): string {
+  const slug = raw
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+  return slug || "world"
+}
+
+/** Short stable suffix from instance id (avoids name collisions). */
+function shortInstanceSuffix(instanceId: string): string {
+  const alnum = instanceId.replace(/[^a-z0-9]/gi, "").toLowerCase()
+  return (alnum.slice(-6) || "server").padStart(4, "0")
 }
 
 async function ensureImage(docker: Docker, image: string): Promise<void> {
@@ -89,7 +121,8 @@ export type DockerStatus =
 export interface DockerService {
   isAvailable: () => Promise<boolean>
   ensureAvailable: () => Promise<Docker>
-  containerName: (instanceId: string) => string
+  /** Docker name: mc-<slug>-<shortId> (legacy: marcternos-<id>). */
+  containerName: (instance: Pick<InstanceRow, "id" | "name">) => string
   inspectStatus: (instance: InstanceRow) => Promise<{
     status: DockerStatus
     containerId: string | null
@@ -176,6 +209,20 @@ function computeCpuPercent(stats: Docker.ContainerStats): number | null {
   return Math.round((cpuDelta / systemDelta) * online * 1000) / 10
 }
 
+function isContainerNotFound(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false
+  }
+
+  const candidate = error as { statusCode?: number; message?: string; reason?: string }
+  if (candidate.statusCode === 404) {
+    return true
+  }
+
+  const message = `${candidate.message ?? ""} ${candidate.reason ?? ""}`.toLowerCase()
+  return message.includes("no such container")
+}
+
 function mapDockerState(state?: Docker.ContainerInspectInfo["State"]): DockerStatus {
   if (!state) {
     return "unknown"
@@ -232,28 +279,61 @@ export function createDockerService(env: Env): DockerService {
     return createClient()
   }
 
-  const containerName = (instanceId: string) => `marcternos-${instanceId}`
+  const containerName = (instance: Pick<InstanceRow, "id" | "name">) => {
+    const slug = slugifyWorldName(instance.name)
+    const suffix = shortInstanceSuffix(instance.id)
+    return `mc-${slug}-${suffix}`
+  }
 
-  const findContainer = async (docker: Docker, instance: InstanceRow) => {
-    const name = containerName(instance.id)
+  const legacyContainerName = (instanceId: string) => `marcternos-${instanceId}`
+
+  const findByExactName = async (docker: Docker, name: string) => {
     const list = await docker.listContainers({
       all: true,
-      filters: {
-        name: [name]
-      }
+      filters: { name: [name] }
     })
-
     const exact = list.find((item) =>
       item.Names?.some((n) => n === `/${name}` || n === name)
     )
+    return exact ? docker.getContainer(exact.Id) : null
+  }
 
-    if (exact) {
-      return docker.getContainer(exact.Id)
+  const findContainer = async (docker: Docker, instance: InstanceRow) => {
+    const preferred = await findByExactName(docker, containerName(instance))
+    if (preferred) {
+      return preferred
     }
 
+    // Pre-rename containers: marcternos-inst_…
+    const legacy = await findByExactName(
+      docker,
+      legacyContainerName(instance.id)
+    )
+    if (legacy) {
+      return legacy
+    }
+
+    // Label fallback (rename / name clash survivors).
+    try {
+      const labeled = await docker.listContainers({
+        all: true,
+        filters: {
+          label: [`marcternos.instanceId=${instance.id}`]
+        }
+      })
+      if (labeled[0]) {
+        return docker.getContainer(labeled[0].Id)
+      }
+    } catch {
+      // ignore filter errors
+    }
+
+    // getContainer() only builds a handle; inspect to confirm it still exists.
     if (instance.containerId) {
       try {
-        return docker.getContainer(instance.containerId)
+        const byId = docker.getContainer(instance.containerId)
+        await byId.inspect()
+        return byId
       } catch {
         return null
       }
@@ -273,10 +353,21 @@ export function createDockerService(env: Env): DockerService {
         }
       }
 
-      const info = await container.inspect()
-      return {
-        status: mapDockerState(info.State),
-        containerId: info.Id
+      try {
+        const info = await container.inspect()
+        return {
+          status: mapDockerState(info.State),
+          containerId: info.Id
+        }
+      } catch (error) {
+        // Race: listed/found then removed (e.g. docker rm outside the panel).
+        if (isContainerNotFound(error)) {
+          return {
+            status: "stopped",
+            containerId: null
+          }
+        }
+        throw error
       }
     } catch (error) {
       if (error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE") {
@@ -297,15 +388,21 @@ export function createDockerService(env: Env): DockerService {
     options
   ) => {
     const docker = await ensureAvailable()
-    const name = containerName(instance.id)
+    const name = containerName(instance)
     // Bind uses host path; API FS uses DATA_ROOT (same tree via compose mount).
     const hostDataPath = `${env.HOST_DATA_ROOT.replace(/\/$/, "")}/${instance.id}`
     const containerDataPath = path.join(env.DATA_ROOT, instance.id)
     await ensureInstanceDataDir(containerDataPath)
 
+    resolvedVersionCache.delete(instance.id)
+
     const image = options?.image?.trim() || env.MC_IMAGE
-    // Do NOT set HostConfig.Memory / NanoCpus — the operator limits resources on
-    // the Docker host/NAS. MEMORY= below is only the JVM heap hint for itzg.
+    const budget = resolveMcMemoryBudget(instance.memory, env.MC_MEMORY_LIMIT)
+    if (!budget) {
+      throw validation(
+        `Invalid memory «${instance.memory}» or MC_MEMORY_LIMIT «${env.MC_MEMORY_LIMIT}»`
+      )
+    }
 
     // Always recreate so memory/port/software/version/jvmArgs from DB apply.
     const existing = await findContainer(docker, instance)
@@ -325,7 +422,8 @@ export function createDockerService(env: Env): DockerService {
       "EULA=TRUE",
       `TYPE=${instance.software}`,
       `VERSION=${instance.version}`,
-      `MEMORY=${instance.memory}`,
+      // JVM heap (clamped under MC_MEMORY_LIMIT with native headroom).
+      `MEMORY=${budget.heapLabel}`,
       "ENABLE_RCON=true",
       `RCON_PASSWORD=${rconPassword(env)}`,
       // Match itzg default user so /data writes succeed on NAS bind mounts.
@@ -389,7 +487,9 @@ export function createDockerService(env: Env): DockerService {
           },
           RestartPolicy: {
             Name: "unless-stopped"
-          }
+          },
+          // Hard cap: MC container cannot exceed MC_MEMORY_LIMIT (default 4G).
+          Memory: budget.containerLimitBytes
         },
         Labels: {
           "marcternos.instanceId": instance.id,
@@ -561,12 +661,20 @@ export function createDockerService(env: Env): DockerService {
       const memoryPercent =
         limit > 0 ? Math.round((used / limit) * 1000) / 10 : null
 
-      let resolvedVersion: string | null = null
-      try {
-        const logs = await getLogs(instance, 120)
-        resolvedVersion = parseResolvedVersion(logs.lines)
-      } catch {
-        resolvedVersion = null
+      const cacheKey = instance.id
+      const cached = resolvedVersionCache.get(cacheKey)
+      let resolvedVersion: string | null = cached?.version ?? null
+      if (!cached || cached.expiresAt < Date.now()) {
+        try {
+          const logs = await getLogs(instance, 80)
+          resolvedVersion = parseResolvedVersion(logs.lines)
+        } catch {
+          resolvedVersion = cached?.version ?? null
+        }
+        resolvedVersionCache.set(cacheKey, {
+          version: resolvedVersion,
+          expiresAt: Date.now() + RESOLVED_VERSION_TTL_MS
+        })
       }
 
       return {

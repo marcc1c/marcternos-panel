@@ -19,14 +19,24 @@ const envSchema = z.object({
   DATA_ROOT: z.string().default("/data"),
   HOST_DATA_ROOT: z.string().default("/volume1/docker/marcternos/data"),
   MC_IMAGE: z.string().default("itzg/minecraft-server:latest"),
+  /** Default JVM heap for new instances (itzg MEMORY=). */
   DEFAULT_MEMORY: z.string().default("2G"),
+  /**
+   * Hard Docker RAM cap per MC container (HostConfig.Memory).
+   * Heap is clamped below this so native overhead still fits.
+   */
+  MC_MEMORY_LIMIT: z.string().default("4G"),
   DEFAULT_CPU_LIMIT: z.coerce.number().default(2),
   DEFAULT_MC_PORT: z.coerce.number().default(25565),
   /** When true, run `drizzle-kit push` once on boot before migrate/seed. */
   RUN_DB_PUSH: z
     .string()
     .default("false")
-    .transform((value) => value.toLowerCase() === "true")
+    .transform((value) => value.toLowerCase() === "true"),
+  /** Fastify log level — warn saves CPU/IO on low-resource hosts (panel). */
+  LOG_LEVEL: z
+    .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+    .default("warn")
 })
 
 export type Env = z.infer<typeof envSchema>

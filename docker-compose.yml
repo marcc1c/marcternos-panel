@@ -28,6 +28,19 @@ services:
     container_name: marcternos-postgres
     restart: unless-stopped
     logging: *default-logging
+    # Low-RAM defaults for NAS (panel DB is tiny — avoid 128MB shared_buffers).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=20
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-marcternos}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
@@ -77,6 +90,7 @@ services:
       HOST_DATA_ROOT: ${HOST_DATA_ROOT:-/volume1/docker/marcternos/data}
       MC_IMAGE: ${MC_IMAGE:-itzg/minecraft-server:latest}
       DEFAULT_MEMORY: ${DEFAULT_MEMORY:-2G}
+      MC_MEMORY_LIMIT: ${MC_MEMORY_LIMIT:-4G}
       DEFAULT_CPU_LIMIT: ${DEFAULT_CPU_LIMIT:-2.0}
       DEFAULT_MC_PORT: ${DEFAULT_MC_PORT:-25565}
       AUTH_SECRET: ${AUTH_SECRET}
@@ -86,6 +100,8 @@ services:
       OWNER_NAME: ${OWNER_NAME:-Owner}
       # Force schema sync on NAS even if the image ENV defaults to false
       RUN_DB_PUSH: ${RUN_DB_PUSH:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-warn}
+      NODE_OPTIONS: ${API_NODE_OPTIONS:---max-old-space-size=192}
     volumes:
       - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
       # Mount worlds only — postgres lives on a separate volume path above
@@ -126,6 +142,7 @@ services:
       # Empty = browser calls same-origin /api (proxied to api service)
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
       NEXT_PUBLIC_PANEL_VERSION: ${NEXT_PUBLIC_PANEL_VERSION:-0.1.0}
+      NODE_OPTIONS: ${WEB_NODE_OPTIONS:---max-old-space-size=192}
     ports:
       - "${PANEL_PORT:-3847}:3000"
     # service_started (not healthy): panel can boot while API finishes schema;

@@ -63,13 +63,37 @@ function toDto(
   }
 }
 
+/**
+ * Sync DB status from Docker. Returns null when the row is auto-removed.
+ *
+ * Panel `stop` keeps the exited container + containerId, so a vanished
+ * container means external `docker rm` (or equivalent) — drop the panel row
+ * (data/ kept; wipe=false). Never auto-delete never-started rows
+ * (stopped + containerId null).
+ */
 async function syncFromDocker(
   db: Db,
   docker: DockerService,
   row: InstanceRow
-): Promise<InstanceDto> {
+): Promise<InstanceDto | null> {
   try {
     const live = await docker.inspectStatus(row)
+
+    const containerGone =
+      live.containerId === null &&
+      live.status === "stopped" &&
+      !live.dockerError
+    const hadTrackedContainer = row.containerId != null
+    const wasActive =
+      row.status === "running" ||
+      row.status === "starting" ||
+      row.status === "stopping"
+
+    if (containerGone && (hadTrackedContainer || wasActive)) {
+      await db.delete(instances).where(eq(instances.id, row.id))
+      return null
+    }
+
     if (
       live.status !== row.status ||
       live.containerId !== row.containerId
@@ -114,7 +138,10 @@ export async function listInstances(
   const result: InstanceDto[] = []
   for (const row of rows) {
     try {
-      result.push(await syncFromDocker(db, docker, row))
+      const dto = await syncFromDocker(db, docker, row)
+      if (dto) {
+        result.push(dto)
+      }
     } catch (error) {
       if (error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE") {
         result.push(toDto(row, { dockerError: error.message }))
@@ -226,7 +253,11 @@ export async function getInstance(
   }
 
   try {
-    return await syncFromDocker(db, docker, row)
+    const dto = await syncFromDocker(db, docker, row)
+    if (!dto) {
+      throw notFound("Instance not found")
+    }
+    return dto
   } catch (error) {
     if (error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE") {
       return toDto(row, { dockerError: error.message })
@@ -273,6 +304,29 @@ function formatSizeShort(bytes: number): string {
     return `${Math.round(bytes / 1024)} KB`
   }
   return `${bytes} B`
+}
+
+/** World size walks are expensive on HDD — cache across stats polls. */
+const worldSizeCache = new Map<
+  string,
+  { bytes: number | null; expiresAt: number }
+>()
+const WORLD_SIZE_TTL_MS = 90_000
+
+async function directorySizeBytesCached(
+  cacheKey: string,
+  dirPath: string
+): Promise<number | null> {
+  const hit = worldSizeCache.get(cacheKey)
+  if (hit && hit.expiresAt > Date.now()) {
+    return hit.bytes
+  }
+  const bytes = await directorySizeBytes(dirPath)
+  worldSizeCache.set(cacheKey, {
+    bytes,
+    expiresAt: Date.now() + WORLD_SIZE_TTL_MS
+  })
+  return bytes
 }
 
 async function directorySizeBytes(dirPath: string): Promise<number | null> {
@@ -324,17 +378,21 @@ export async function getInstanceStats(
   const { properties } = await getProperties(db, env, id)
   const worldName = (properties["level-name"] || "world").trim() || "world"
   const worldPath = path.join(env.DATA_ROOT, id, worldName)
-  const worldSizeBytes = await directorySizeBytes(worldPath)
+  const worldSizeBytes = await directorySizeBytesCached(
+    `${id}:${worldName}`,
+    worldPath
+  )
 
   let tps: number | null = null
   let mspt: number | null = null
   if (stats.running && supportsTickMetrics(row.software)) {
+    // One RCON probe only — saves CPU vs dual tps+mspt every poll.
     if (isPaperLikeSoftware(row.software)) {
-      const [tpsOut, msptOut] = await Promise.all([
-        docker.execRcon(row, "tps").catch(() => ""),
-        docker.execRcon(row, "mspt").catch(() => "")
-      ])
-      ;({ tps, mspt } = parseTickMetrics(tpsOut, msptOut))
+      const tpsOut = await docker.execRcon(row, "tps").catch(() => "")
+      ;({ tps, mspt } = parseTickMetrics(tpsOut))
+      if (tps != null && mspt == null && tps > 0) {
+        mspt = Math.round((1000 / Math.min(tps, 20)) * 10) / 10
+      }
     } else {
       const tickOut = await docker.execRcon(row, "tick query").catch(() => "")
       ;({ tps, mspt } = parseTickMetrics(tickOut))
@@ -432,6 +490,9 @@ export async function updateInstance(
     .returning()
 
   const live = await syncFromDocker(db, docker, updated!)
+  if (!live) {
+    throw notFound("Instance not found")
+  }
   const pendingRestart = live.status === "running" || live.status === "starting"
 
   // Drop stopped container so next start picks up new env/ports/memory.
@@ -553,6 +614,9 @@ export async function restartInstance(
   let status = row.status
   try {
     const synced = await syncFromDocker(db, docker, row)
+    if (!synced) {
+      throw notFound("Instance not found")
+    }
     status = synced.status
   } catch (error) {
     if (!(error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE")) {

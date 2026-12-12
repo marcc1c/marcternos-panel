@@ -33,10 +33,11 @@ import type {
   PlayersResponse
 } from "@/lib/types"
 
-const STATUS_POLL_MS = 5000
-const PLAYERS_POLL_MS = 8000
-const LOGS_POLL_MS = 3000
-const STATS_POLL_MS = 5000
+/** Slower polls on low-RAM/CPU hosts — fewer RCON + Docker API hits. */
+const STATUS_POLL_MS = 15000
+const PLAYERS_POLL_MS = 15000
+const LOGS_POLL_MS = 10000
+const STATS_POLL_MS = 15000
 
 interface InstanceContextValue {
   instanceId: string

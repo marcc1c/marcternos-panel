@@ -32,7 +32,7 @@ async function main() {
   const docker = createDockerService(env)
 
   const app = Fastify({
-    logger: true,
+    logger: { level: env.LOG_LEVEL },
     trustProxy: env.TRUST_PROXY
   })
 
