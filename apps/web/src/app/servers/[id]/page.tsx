@@ -2,10 +2,12 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react"
 import {
+  Activity,
   Boxes,
   Copy,
   Cpu,
   Eraser,
+  Gauge,
   HardDrive,
   MemoryStick,
   RefreshCw,
@@ -21,6 +23,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/field"
 import { useI18n } from "@/i18n/locale-provider"
 import { apiFetch } from "@/lib/api"
+import {
+  formatTpsDisplay,
+  getMsptColor,
+  tpsBarPercent
+} from "@/lib/tick-colors"
 import {
   INSTANCE_SOFTWARE_LABELS,
   type ConsoleCommandResponse,
@@ -109,6 +116,13 @@ export default function InstanceDashboardPage() {
         ? t("common.emDash")
         : instance.version
   const worldSizeLabel = stats?.worldSizeLabel ?? t("common.emDash")
+  const liveTps = stats?.running ? (stats.tps ?? null) : null
+  const liveMspt = stats?.running ? (stats.mspt ?? null) : null
+  const tpsLabel = formatTpsDisplay(liveTps)
+  const msptLabel =
+    liveMspt != null ? `${liveMspt.toFixed(1)} ms` : t("common.emDash")
+  const msptColor = getMsptColor(liveMspt)
+  const tpsPct = tpsBarPercent(liveTps)
   const visibleLogs = clearedView ? [] : logs
   const consoleText =
     visibleLogs.length > 0 ? visibleLogs.join("\n") : t("instance.noLogs")
@@ -190,7 +204,7 @@ export default function InstanceDashboardPage() {
   return (
     <div className="space-y-6">
       <section className="space-y-3" aria-label={t("instance.resourcesAria")}>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-3">
           <article className="glass-card rounded-2xl border-l-4 border-l-accent p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -250,27 +264,30 @@ export default function InstanceDashboardPage() {
               </p>
             </div>
           </article>
-
-          <article className="glass-card rounded-2xl border-l-4 border-l-violet-500 p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex size-9 items-center justify-center rounded-xl bg-violet-500/10">
-                  <Users className="size-4 text-violet-400" aria-hidden />
-                </div>
-                <p className="text-xs font-bold tracking-wide text-muted uppercase">
-                  {t("instance.cardPlayers")}
-                </p>
-              </div>
-              <p className="font-[family-name:var(--font-display)] text-xl font-bold text-foreground">
-                {playersLabel}
-              </p>
-            </div>
-          </article>
         </div>
       </section>
 
       <section className="space-y-3" aria-label={t("instance.identityAria")}>
         <div className="grid gap-3 sm:grid-cols-2">
+          <article className="glass-card rounded-2xl border-l-4 border-l-orange-500 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-orange-500/10">
+                  <Boxes className="size-4 text-orange-400" aria-hidden />
+                </div>
+                <p className="text-xs font-bold tracking-wide text-muted uppercase">
+                  {t("instance.cardSoftware")}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="font-[family-name:var(--font-display)] text-lg font-bold text-foreground">
+                  {softwareLabel}
+                </p>
+                <p className="font-mono text-sm text-muted">{versionLabel}</p>
+              </div>
+            </div>
+          </article>
+
           <article className="glass-card rounded-2xl border-l-4 border-l-sky-500 p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
@@ -301,23 +318,74 @@ export default function InstanceDashboardPage() {
               </Button>
             </div>
           </article>
+        </div>
+      </section>
 
-          <article className="glass-card rounded-2xl border-l-4 border-l-orange-500 p-4">
+      <section className="space-y-3" aria-label={t("instance.performanceAria")}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <article className="glass-card rounded-2xl border-l-4 border-l-amber-500 p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="flex size-9 items-center justify-center rounded-xl bg-orange-500/10">
-                  <Boxes className="size-4 text-orange-400" aria-hidden />
+                <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10">
+                  <Gauge className="size-4 text-amber-500" aria-hidden />
                 </div>
                 <p className="text-xs font-bold tracking-wide text-muted uppercase">
-                  {t("instance.cardSoftware")}
+                  {t("instance.cardTps")}
                 </p>
               </div>
-              <div className="text-right">
-                <p className="font-[family-name:var(--font-display)] text-lg font-bold text-foreground">
-                  {softwareLabel}
+              <p
+                className={`font-[family-name:var(--font-display)] text-xl font-bold ${
+                  liveTps != null ? "text-foreground" : "text-muted"
+                }`}
+              >
+                {tpsLabel}
+              </p>
+            </div>
+            <div className="mt-3 h-1 overflow-hidden rounded-full bg-surface-muted">
+              <div
+                className="h-full max-w-full rounded-full transition-[width,background-color]"
+                style={{
+                  width: `${tpsPct}%`,
+                  backgroundColor: msptColor
+                }}
+              />
+            </div>
+          </article>
+
+          <article className="glass-card rounded-2xl border-l-4 border-l-rose-500 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-rose-500/10">
+                  <Activity className="size-4 text-rose-400" aria-hidden />
+                </div>
+                <p className="text-xs font-bold tracking-wide text-muted uppercase">
+                  {t("instance.cardMspt")}
                 </p>
-                <p className="font-mono text-sm text-muted">{versionLabel}</p>
               </div>
+              <p
+                className={`font-[family-name:var(--font-display)] text-xl font-bold ${
+                  liveMspt == null ? "text-muted" : ""
+                }`}
+                style={liveMspt != null ? { color: msptColor } : undefined}
+              >
+                {msptLabel}
+              </p>
+            </div>
+          </article>
+
+          <article className="glass-card rounded-2xl border-l-4 border-l-violet-500 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-violet-500/10">
+                  <Users className="size-4 text-violet-400" aria-hidden />
+                </div>
+                <p className="text-xs font-bold tracking-wide text-muted uppercase">
+                  {t("instance.cardPlayers")}
+                </p>
+              </div>
+              <p className="font-[family-name:var(--font-display)] text-xl font-bold text-foreground">
+                {playersLabel}
+              </p>
             </div>
           </article>
         </div>

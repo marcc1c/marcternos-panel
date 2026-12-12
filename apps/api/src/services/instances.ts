@@ -10,6 +10,11 @@ import { ensureInstanceDataDir } from "../lib/instance-data-dir.js"
 import type { DockerService } from "./docker.js"
 import { getProperties } from "./properties.js"
 import { getSettings } from "./settings.js"
+import {
+  isPaperLikeSoftware,
+  parseTickMetrics,
+  supportsTickMetrics
+} from "./tick-metrics.js"
 
 const SOFTWARE = new Set([
   "VANILLA",
@@ -245,6 +250,10 @@ export interface InstanceStatsDto {
   worldName: string
   worldSizeBytes: number | null
   worldSizeLabel: string
+  /** 1m TPS from RCON `/tps` when the software supports it. */
+  tps: number | null
+  /** MSPT (ms) from RCON `/mspt` when available. */
+  mspt: number | null
 }
 
 function isLatestVersion(version: string): boolean {
@@ -317,6 +326,21 @@ export async function getInstanceStats(
   const worldPath = path.join(env.DATA_ROOT, id, worldName)
   const worldSizeBytes = await directorySizeBytes(worldPath)
 
+  let tps: number | null = null
+  let mspt: number | null = null
+  if (stats.running && supportsTickMetrics(row.software)) {
+    if (isPaperLikeSoftware(row.software)) {
+      const [tpsOut, msptOut] = await Promise.all([
+        docker.execRcon(row, "tps").catch(() => ""),
+        docker.execRcon(row, "mspt").catch(() => "")
+      ])
+      ;({ tps, mspt } = parseTickMetrics(tpsOut, msptOut))
+    } else {
+      const tickOut = await docker.execRcon(row, "tick query").catch(() => "")
+      ;({ tps, mspt } = parseTickMetrics(tickOut))
+    }
+  }
+
   return {
     running: stats.running,
     cpuPercent: stats.cpuPercent,
@@ -343,7 +367,9 @@ export async function getInstanceStats(
     worldName,
     worldSizeBytes,
     worldSizeLabel:
-      worldSizeBytes != null ? formatSizeShort(worldSizeBytes) : "—"
+      worldSizeBytes != null ? formatSizeShort(worldSizeBytes) : "—",
+    tps,
+    mspt
   }
 }
 

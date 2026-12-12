@@ -30,8 +30,30 @@ function isNoisyRconLogLine(line: string): boolean {
   )
 }
 
+/** Hide panel tick probes (/tps, /mspt, /tick query) like Marcternos v1. */
+function isInternalTickProbeLine(line: string): boolean {
+  if (/issued server command:\s*\/(tick query|tps|mspt)\b/i.test(line)) {
+    return true
+  }
+  const clean = line
+    .replace(/\[[^\]]+\]/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^:\s*/, "")
+    .trim()
+  return (
+    /The game is running normally/i.test(clean) ||
+    /Target tick rate:/i.test(clean) ||
+    /Average time per tick:/i.test(clean) ||
+    /Percentiles:/i.test(clean) ||
+    /TPS from last/i.test(clean) ||
+    /MSPT from last/i.test(clean)
+  )
+}
+
 function filterConsoleLines(lines: string[], tail: number): string[] {
-  return lines.filter((line) => !isNoisyRconLogLine(line)).slice(-tail)
+  return lines
+    .filter((line) => !isNoisyRconLogLine(line) && !isInternalTickProbeLine(line))
+    .slice(-tail)
 }
 
 export async function getInstanceLogs(

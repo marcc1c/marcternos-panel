@@ -177,6 +177,8 @@ export interface InstanceStats {
   worldName: string
   worldSizeBytes: number | null
   worldSizeLabel: string
+  tps: number | null
+  mspt: number | null
 }
 
 export interface LogsResponse {

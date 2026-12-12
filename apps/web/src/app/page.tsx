@@ -376,17 +376,19 @@ export default function ServersPage() {
               return (
                 <li
                   key={instance.id}
-                  className="flex flex-col gap-4 rounded-2xl bg-surface/85 p-4 ring-1 ring-border sm:flex-row sm:items-center sm:justify-between"
+                  className="relative flex flex-col gap-4 rounded-2xl bg-surface/85 p-4 ring-1 ring-border transition-colors hover:bg-surface hover:ring-accent/30 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="space-y-2">
+                  <Link
+                    href={`/servers/${instance.id}`}
+                    className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    aria-label={t("servers.openDetailAria", {
+                      name: instance.name
+                    })}
+                  />
+                  <div className="relative z-[1] pointer-events-none space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-semibold text-foreground">
-                        <Link
-                          href={`/servers/${instance.id}`}
-                          className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                        >
-                          {instance.name}
-                        </Link>
+                        {instance.name}
                       </h2>
                       <StatusBadge status={instance.status} />
                     </div>
@@ -396,15 +398,9 @@ export default function ServersPage() {
                       · {instance.version} · {instance.memory} ·{" "}
                       {t("servers.metaPort", { port: instance.mcPort })}
                     </p>
-                    <Link
-                      href={`/servers/${instance.id}`}
-                      className="inline-block text-sm font-medium text-accent-fg hover:underline"
-                    >
-                      {t("servers.openDetail")}
-                    </Link>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="relative z-[1] flex flex-wrap gap-2">
                     {canStart && isStoppedLike ? (
                       <Button
                         size="sm"
