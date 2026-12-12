@@ -160,7 +160,12 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
         min: 1,
         max: 65535
       },
-      { key: "whitelist", type: "boolean", labelKey: "properties.whitelist" },
+      // Minecraft key is white-list (hyphen). "whitelist" is wrong and was ignored.
+      {
+        key: "white-list",
+        type: "boolean",
+        labelKey: "properties.whitelist"
+      },
       {
         key: "enforce-whitelist",
         type: "boolean",

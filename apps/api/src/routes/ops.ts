@@ -1,7 +1,9 @@
 import type { FastifyInstance } from "fastify"
+import { eq } from "drizzle-orm"
 import { PERMISSIONS } from "@marcternos/shared"
 import type { Auth } from "../auth/index.js"
 import type { Db } from "../db/index.js"
+import { instances } from "../db/schema.js"
 import type { Env } from "../env.js"
 import { requireSession } from "../middleware/session.js"
 import { assertPermission } from "../services/permissions.js"
@@ -180,7 +182,35 @@ export function registerOpsRoutes(
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.INSTANCE_UPDATE, id)
-    return updateProperties(deps.db, deps.env, id, bodyObject(request))
+    const body = bodyObject(request)
+    const before = await getProperties(deps.db, deps.env, id)
+    const saved = await updateProperties(deps.db, deps.env, id, body)
+
+    // Live toggle: file alone often needs restart; RCON applies immediately.
+    const prev =
+      before.properties["white-list"] ?? before.properties.whitelist
+    const next =
+      saved.properties["white-list"] ?? saved.properties.whitelist
+    if (next !== undefined && next !== prev) {
+      const enabled = String(next).toLowerCase() === "true"
+      try {
+        const [instance] = await deps.db
+          .select()
+          .from(instances)
+          .where(eq(instances.id, id))
+          .limit(1)
+        if (instance) {
+          await deps.docker.execRcon(
+            instance,
+            enabled ? "whitelist on" : "whitelist off"
+          )
+        }
+      } catch {
+        // Server stopped or RCON unavailable — file change still saved.
+      }
+    }
+
+    return saved
   })
 
   app.get("/api/instances/:id/gamerules", async (request) => {

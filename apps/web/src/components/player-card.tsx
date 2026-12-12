@@ -66,6 +66,11 @@ export function PlayerCard({ instanceId, player }: PlayerCardProps) {
             </span>
           </div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {!player.online ? (
+              <span className="inline-flex rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-bold text-muted">
+                {t("instance.playerOffline")}
+              </span>
+            ) : null}
             {player.op ? (
               <span className="inline-flex rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-bold text-warning-fg">
                 {t("instance.badgeOp")}

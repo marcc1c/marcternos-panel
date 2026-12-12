@@ -246,6 +246,8 @@ function buildPlayerSummaries(input: {
   whitelist: string[]
   banned: string[]
   bannedIpNames: string[]
+  /** Names from usercache.json — players who have joined before. */
+  known: string[]
 }): PlayerSummary[] {
   const byKey = new Map<string, string>()
   const addName = (name: string) => {
@@ -256,6 +258,7 @@ function buildPlayerSummaries(input: {
   }
 
   for (const name of input.online) addName(name)
+  for (const name of input.known) addName(name)
   for (const name of input.ops) addName(name)
   for (const name of input.whitelist) addName(name)
   for (const name of input.banned) addName(name)
@@ -439,13 +442,15 @@ export async function listPlayers(
   id: string
 ) {
   const row = await requireInstance(db, id)
-  const [ops, whitelist, banned, bannedIpEntries, banIpCache] = await Promise.all([
-    readNameList(env, id, "ops.json"),
-    readNameList(env, id, "whitelist.json"),
-    readNameList(env, id, "banned-players.json"),
-    readJsonArray(env, id, "banned-ips.json"),
-    readBanIpCache(env, id)
-  ])
+  const [ops, whitelist, banned, bannedIpEntries, banIpCache, known] =
+    await Promise.all([
+      readNameList(env, id, "ops.json"),
+      readNameList(env, id, "whitelist.json"),
+      readNameList(env, id, "banned-players.json"),
+      readJsonArray(env, id, "banned-ips.json"),
+      readBanIpCache(env, id),
+      readNameList(env, id, "usercache.json")
+    ])
 
   let online: string[] = []
   let onlineSource: "rcon" | "unavailable" = "unavailable"
@@ -463,6 +468,7 @@ export async function listPlayers(
   const bannedIpNames = namesFromBannedIps(bannedIpEntries, banIpCache)
   const players = buildPlayerSummaries({
     online,
+    known,
     ops,
     whitelist,
     banned,

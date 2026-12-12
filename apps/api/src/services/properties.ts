@@ -49,6 +49,21 @@ function propertiesPath(env: Env, id: string) {
   return path.join(env.DATA_ROOT, id, "server.properties")
 }
 
+/**
+ * Minecraft uses `white-list`; some UIs wrongly wrote `whitelist`.
+ * Prefer the real key and drop the alias so the panel matches the server.
+ */
+function normalizeWhitelistKeys(
+  properties: Record<string, string>
+): Record<string, string> {
+  const next = { ...properties }
+  if (next["white-list"] === undefined && next.whitelist !== undefined) {
+    next["white-list"] = next.whitelist
+  }
+  delete next.whitelist
+  return next
+}
+
 export async function getProperties(
   db: Db,
   env: Env,
@@ -59,7 +74,7 @@ export async function getProperties(
 
   try {
     const raw = await readFile(filePath, "utf8")
-    return { properties: parseProperties(raw) }
+    return { properties: normalizeWhitelistKeys(parseProperties(raw)) }
   } catch {
     return { properties: {} }
   }
@@ -90,16 +105,20 @@ export async function updateProperties(
     if (typeof key !== "string" || !key.trim()) {
       continue
     }
+    // Map mistaken UI key onto the real Minecraft property.
+    const canonicalKey = key === "whitelist" ? "white-list" : key
     if (value === null || value === undefined) {
-      delete current[key]
+      delete current[canonicalKey]
       continue
     }
-    current[key] = String(value)
+    current[canonicalKey] = String(value)
   }
 
+  const normalized = normalizeWhitelistKeys(current)
+
   await ensureInstanceDataDir(path.dirname(filePath))
-  await writeFile(filePath, serializeProperties(current), "utf8")
+  await writeFile(filePath, serializeProperties(normalized), "utf8")
   await ensureMcWritable(filePath)
 
-  return { properties: current }
+  return { properties: normalized }
 }
