@@ -12,6 +12,11 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   AUTH_SECRET: z.string().min(32),
   SESSION_COOKIE_NAME: z.string().default("marcternos_session"),
+  /** When true, skip login and treat every request as the seeded owner. */
+  AUTH_DISABLED: z
+    .string()
+    .default("false")
+    .transform((value) => value.toLowerCase() === "true"),
   OWNER_EMAIL: z.string().email(),
   OWNER_PASSWORD: z.string().min(8),
   OWNER_NAME: z.string().default("Owner"),

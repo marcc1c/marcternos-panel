@@ -18,7 +18,7 @@ interface AppShellProps {
 
 export function AppShell({ children, title, description }: AppShellProps) {
   const pathname = usePathname()
-  const { me, signOut, isLoading } = useAuth()
+  const { me, signOut, isLoading, authDisabled } = useAuth()
   const { t } = useI18n()
   const showUsers = canViewUsers(me)
   const showAudit = canViewAudit(me)
@@ -67,16 +67,18 @@ export function AppShell({ children, title, description }: AppShellProps) {
                     <p className="font-medium text-foreground">{me.user.name}</p>
                     <p className="text-muted">{me.user.email}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void signOut()}
-                    className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface/80 px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                    aria-label={t("shell.signOutAria")}
-                    tabIndex={0}
-                  >
-                    <LogOut className="size-4" aria-hidden />
-                    {t("shell.signOut")}
-                  </button>
+                  {authDisabled ? null : (
+                    <button
+                      type="button"
+                      onClick={() => void signOut()}
+                      className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface/80 px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      aria-label={t("shell.signOutAria")}
+                      tabIndex={0}
+                    >
+                      <LogOut className="size-4" aria-hidden />
+                      {t("shell.signOut")}
+                    </button>
+                  )}
                 </div>
               ) : null}
             </div>

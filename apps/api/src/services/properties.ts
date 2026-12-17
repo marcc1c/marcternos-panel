@@ -49,19 +49,42 @@ function propertiesPath(env: Env, id: string) {
   return path.join(env.DATA_ROOT, id, "server.properties")
 }
 
+function isTruthyProp(value: string | undefined): boolean {
+  return String(value ?? "").trim().toLowerCase() === "true"
+}
+
 /**
- * Minecraft uses `white-list`; some UIs wrongly wrote `whitelist`.
- * Prefer the real key and drop the alias so the panel matches the server.
+ * Minecraft only honors `white-list` (hyphen). Old panel builds also wrote
+ * `whitelist`, so files often have both with conflicting values — the server
+ * can be on while the UI reads the false key. Collapse to one canonical key:
+ * if either is true, white-list=true; always drop the alias.
  */
 function normalizeWhitelistKeys(
   properties: Record<string, string>
 ): Record<string, string> {
   const next = { ...properties }
-  if (next["white-list"] === undefined && next.whitelist !== undefined) {
-    next["white-list"] = next.whitelist
+  const enabled =
+    isTruthyProp(next["white-list"]) || isTruthyProp(next.whitelist)
+
+  if (next["white-list"] !== undefined || next.whitelist !== undefined) {
+    next["white-list"] = enabled ? "true" : "false"
   }
   delete next.whitelist
   return next
+}
+
+function whitelistKeysDirty(raw: Record<string, string>): boolean {
+  if (raw.whitelist !== undefined) {
+    return true
+  }
+  if (
+    raw["white-list"] !== undefined &&
+    raw.whitelist !== undefined &&
+    isTruthyProp(raw["white-list"]) !== isTruthyProp(raw.whitelist)
+  ) {
+    return true
+  }
+  return false
 }
 
 export async function getProperties(
@@ -73,8 +96,21 @@ export async function getProperties(
   const filePath = propertiesPath(env, id)
 
   try {
-    const raw = await readFile(filePath, "utf8")
-    return { properties: normalizeWhitelistKeys(parseProperties(raw)) }
+    const rawText = await readFile(filePath, "utf8")
+    const parsed = parseProperties(rawText)
+    const normalized = normalizeWhitelistKeys(parsed)
+
+    // Heal on-disk duplicates so the next boot / raw editor stay consistent.
+    if (whitelistKeysDirty(parsed)) {
+      try {
+        await writeFile(filePath, serializeProperties(normalized), "utf8")
+        await ensureMcWritable(filePath)
+      } catch {
+        // Read still returns normalized view even if rewrite fails.
+      }
+    }
+
+    return { properties: normalized }
   } catch {
     return { properties: {} }
   }

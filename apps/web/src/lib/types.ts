@@ -33,6 +33,7 @@ export type EffectivePermission = Permission | PermissionGrant | string
 export interface MeResponse {
   user: MeUser
   permissions: EffectivePermission[]
+  authDisabled?: boolean
 }
 
 export type InstanceStatus =

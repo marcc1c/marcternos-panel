@@ -64,12 +64,12 @@ function toDto(
 }
 
 /**
- * Sync DB status from Docker. Returns null when the row is auto-removed.
+ * Sync DB status from Docker.
  *
- * Panel `stop` keeps the exited container + containerId, so a vanished
- * container means external `docker rm` (or equivalent) — drop the panel row
- * (data/ kept; wipe=false). Never auto-delete never-started rows
- * (stopped + containerId null).
+ * Never auto-delete panel rows: a missed container lookup (rename, filter
+ * race, socket blip) used to wipe instances while the world was still up.
+ * External `docker rm` → status stopped + containerId cleared; data/ kept.
+ * User deletes from the panel when they want the row gone.
  */
 async function syncFromDocker(
   db: Db,
@@ -78,21 +78,6 @@ async function syncFromDocker(
 ): Promise<InstanceDto | null> {
   try {
     const live = await docker.inspectStatus(row)
-
-    const containerGone =
-      live.containerId === null &&
-      live.status === "stopped" &&
-      !live.dockerError
-    const hadTrackedContainer = row.containerId != null
-    const wasActive =
-      row.status === "running" ||
-      row.status === "starting" ||
-      row.status === "stopping"
-
-    if (containerGone && (hadTrackedContainer || wasActive)) {
-      await db.delete(instances).where(eq(instances.id, row.id))
-      return null
-    }
 
     if (
       live.status !== row.status ||

@@ -299,6 +299,21 @@ export function createDockerService(env: Env): DockerService {
   }
 
   const findContainer = async (docker: Docker, instance: InstanceRow) => {
+    // Label first — survives renames and name-filter false negatives.
+    try {
+      const labeled = await docker.listContainers({
+        all: true,
+        filters: {
+          label: [`marcternos.instanceId=${instance.id}`]
+        }
+      })
+      if (labeled[0]) {
+        return docker.getContainer(labeled[0].Id)
+      }
+    } catch {
+      // ignore filter errors
+    }
+
     const preferred = await findByExactName(docker, containerName(instance))
     if (preferred) {
       return preferred
@@ -313,19 +328,28 @@ export function createDockerService(env: Env): DockerService {
       return legacy
     }
 
-    // Label fallback (rename / name clash survivors).
+    // Full scan fallback — Docker name filters are substring and can miss.
     try {
-      const labeled = await docker.listContainers({
-        all: true,
-        filters: {
-          label: [`marcternos.instanceId=${instance.id}`]
+      const all = await docker.listContainers({ all: true })
+      const wantName = containerName(instance)
+      const wantLegacy = legacyContainerName(instance.id)
+      const match = all.find((item) => {
+        if (item.Labels?.["marcternos.instanceId"] === instance.id) {
+          return true
         }
+        return item.Names?.some(
+          (n) =>
+            n === `/${wantName}` ||
+            n === wantName ||
+            n === `/${wantLegacy}` ||
+            n === wantLegacy
+        )
       })
-      if (labeled[0]) {
-        return docker.getContainer(labeled[0].Id)
+      if (match) {
+        return docker.getContainer(match.Id)
       }
     } catch {
-      // ignore filter errors
+      // ignore
     }
 
     // getContainer() only builds a handle; inspect to confirm it still exists.

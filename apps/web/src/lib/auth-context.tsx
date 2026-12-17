@@ -18,6 +18,7 @@ interface AuthContextValue {
   me: MeResponse | null
   isLoading: boolean
   error: string | null
+  authDisabled: boolean
   refresh: () => Promise<MeResponse | null>
   signOut: () => Promise<void>
 }
@@ -37,6 +38,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [me, setMe] = useState<MeResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  const authDisabled = Boolean(me?.authDisabled)
 
   const refresh = useCallback(async () => {
     try {
@@ -59,6 +62,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [t])
 
   const signOut = useCallback(async () => {
+    if (authDisabled) {
+      return
+    }
+
     try {
       await apiFetch("/api/auth/sign-out", { method: "POST", body: {} })
     } catch {
@@ -67,7 +74,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     setMe(null)
     router.replace("/login")
-  }, [router])
+  }, [authDisabled, router])
 
   useEffect(() => {
     let cancelled = false
@@ -105,10 +112,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       me,
       isLoading,
       error,
+      authDisabled,
       refresh,
       signOut
     }),
-    [me, isLoading, error, refresh, signOut]
+    [me, isLoading, error, authDisabled, refresh, signOut]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

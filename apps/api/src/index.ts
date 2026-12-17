@@ -112,6 +112,9 @@ async function main() {
   await waitForDb(sql, app.log)
   await ensureSchema(db, sql, app.log)
   await seedOwnerIfNeeded(db, env, app.log)
+  if (env.AUTH_DISABLED) {
+    app.log.warn("AUTH_DISABLED=true — panel login bypassed as owner")
+  }
   startBackupScheduler(db, docker, env, app.log)
 
   await app.listen({

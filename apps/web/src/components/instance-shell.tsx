@@ -35,7 +35,7 @@ interface NavItem {
 
 export function InstanceShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const { me, signOut, isLoading } = useAuth()
+  const { me, signOut, isLoading, authDisabled } = useAuth()
   const { t } = useI18n()
   const {
     instanceId,
@@ -159,7 +159,7 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
           className="mt-auto flex flex-wrap items-center gap-2 border-t border-border px-4 py-3"
           aria-label={t("instance.panelChromeAria")}
         >
-          {me ? (
+          {me && !authDisabled ? (
             <button
               type="button"
               onClick={() => void signOut()}

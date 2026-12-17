@@ -28,7 +28,6 @@ interface WizardForm {
   version: string
   memory: string
   mcPort: number
-  levelName: string
   levelSeed: string
   levelType: LevelType
   generateStructures: boolean
@@ -73,7 +72,6 @@ const EMPTY: WizardForm = {
   version: "LATEST",
   memory: "2G",
   mcPort: 25565,
-  levelName: "world",
   levelSeed: "",
   levelType: "default",
   generateStructures: true,
@@ -118,7 +116,8 @@ export default function CreateWorldPage() {
     setStepNote(null)
 
     const name = form.name.trim()
-    const levelName = form.levelName.trim() || "world"
+    // Instance name and world folder (level-name) are the same.
+    const levelName = name
 
     if (!name) {
       setError(t("createWorld.nameRequired"))
@@ -235,7 +234,11 @@ export default function CreateWorldPage() {
                 {t("createWorld.sectionSoftware")}
               </h2>
 
-              <Field label={t("createWorld.instanceName")} htmlFor="cw-name">
+              <Field
+                label={t("createWorld.instanceName")}
+                htmlFor="cw-name"
+                hint={t("createWorld.instanceNameHint")}
+              >
                 <Input
                   id="cw-name"
                   required
@@ -342,25 +345,6 @@ export default function CreateWorldPage() {
               <h2 className="font-[family-name:var(--font-display)] text-lg text-foreground">
                 {t("createWorld.sectionWorld")}
               </h2>
-
-              <Field
-                label={t("createWorld.levelName")}
-                htmlFor="cw-level-name"
-                hint={t("createWorld.levelNameHint")}
-              >
-                <Input
-                  id="cw-level-name"
-                  value={form.levelName}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      levelName: event.target.value
-                    }))
-                  }
-                  placeholder="world"
-                  disabled={busy}
-                />
-              </Field>
 
               <Field
                 label={t("createWorld.seed")}

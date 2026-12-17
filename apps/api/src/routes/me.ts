@@ -17,7 +17,8 @@ export function registerMeRoutes(
         name: session.user.name,
         rolePreset: session.user.rolePreset
       },
-      permissions: session.grants
+      permissions: session.grants,
+      authDisabled: session.authDisabled
     }
   })
 }
