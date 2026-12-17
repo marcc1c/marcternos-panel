@@ -180,6 +180,7 @@ export interface InstanceStats {
   worldSizeLabel: string
   tps: number | null
   mspt: number | null
+  connectHost?: string
 }
 
 export interface LogsResponse {

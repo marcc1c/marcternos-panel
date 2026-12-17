@@ -69,7 +69,7 @@ const LEVEL_TYPES: LevelType[] = [
 const EMPTY: WizardForm = {
   name: "",
   software: "PAPER",
-  version: "LATEST",
+  version: "",
   memory: "2G",
   mcPort: 25565,
   levelSeed: "",
@@ -137,7 +137,7 @@ export default function CreateWorldPage() {
         body: {
           name,
           software: form.software,
-          version: form.version.trim() || "LATEST",
+          version: form.version.trim(),
           memory: form.memory.trim() || "2G",
           mcPort: Number(form.mcPort),
           start: false
@@ -148,7 +148,8 @@ export default function CreateWorldPage() {
         "level-name": levelName,
         "level-type": form.levelType,
         "generate-structures": form.generateStructures ? "true" : "false",
-        "generate-bonus-chest": form.bonusChest ? "true" : "false"
+        "generate-bonus-chest": form.bonusChest ? "true" : "false",
+        "allow-flight": "true"
       }
 
       if (form.levelSeed.trim()) {
@@ -272,7 +273,7 @@ export default function CreateWorldPage() {
                         setForm((current) => ({
                           ...current,
                           software: card.software,
-                          version: "LATEST"
+                          version: ""
                         }))
                       }
                       className={cn(

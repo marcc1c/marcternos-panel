@@ -29,7 +29,7 @@ export default function InstanceSettingsPage() {
   const [configForm, setConfigForm] = useState({
     name: "",
     software: "PAPER" as InstanceSoftware,
-    version: "LATEST",
+    version: "",
     memory: "2G",
     mcPort: 25565,
     jvmArgs: ""
@@ -139,7 +139,7 @@ export default function InstanceSettingsPage() {
               setConfigForm((current) => ({
                 ...current,
                 software: event.target.value as InstanceSoftware,
-                version: "LATEST"
+                version: ""
               }))
             }
           >

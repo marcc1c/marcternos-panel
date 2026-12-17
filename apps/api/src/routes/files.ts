@@ -15,6 +15,8 @@ import {
   openZipDownloadStream,
   readTextFile,
   renamePath,
+  readServerIcon,
+  saveServerIcon,
   saveUpload,
   writeTextFile
 } from "../services/files.js"
@@ -119,6 +121,28 @@ export async function registerFileRoutes(
       throw validation("path is required")
     }
     return createDirectory(deps.db, deps.env, id, body.path)
+  })
+
+  app.get("/api/instances/:id/server-icon", async (request, reply) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.INSTANCE_VIEW, id)
+    const file = await readServerIcon(deps.db, deps.env, id)
+    reply.header("Content-Type", "image/png")
+    reply.header("Cache-Control", "no-store")
+    reply.header("Content-Length", String(file.size))
+    return reply.send(file.stream)
+  })
+
+  app.post("/api/instances/:id/server-icon", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    const { id } = request.params as { id: string }
+    assertPermission(session.grants, PERMISSIONS.INSTANCE_UPDATE, id)
+    const file = await request.file()
+    if (!file) {
+      throw validation("file is required")
+    }
+    return saveServerIcon(deps.db, deps.env, id, file.file)
   })
 
   app.post("/api/instances/:id/files/upload", async (request) => {

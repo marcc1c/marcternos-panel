@@ -18,6 +18,7 @@ import {
   Users
 } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
+import { PanelFooter } from "@/components/panel-footer"
 import { Button } from "@/components/ui/button"
 import { useInstance } from "@/components/instance-provider"
 import { useI18n } from "@/i18n/locale-provider"
@@ -245,12 +246,7 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
           )}
         </main>
 
-        <footer className="sticky bottom-0 z-20 border-t border-border/30 bg-background/35 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-10">
-          <div className="mx-auto flex w-full max-w-[1400px] items-center justify-center gap-2 opacity-80">
-            <BrandLogo href={false} size="sm" className="opacity-70" />
-            <p className="text-xs text-muted">marcternos</p>
-          </div>
-        </footer>
+        <PanelFooter />
       </div>
     </div>
   )

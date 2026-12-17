@@ -30,7 +30,7 @@ export function VersionSelect({
   disabled
 }: VersionSelectProps) {
   const { t } = useI18n()
-  const [versions, setVersions] = useState<string[]>(["LATEST"])
+  const [versions, setVersions] = useState<string[]>([])
   const [hint, setHint] = useState<string | null>(null)
   const [custom, setCustom] = useState(false)
 
@@ -45,20 +45,23 @@ export function VersionSelect({
         if (cancelled) {
           return
         }
-        setVersions(data.versions.length > 0 ? data.versions : ["LATEST"])
+        const list = data.versions.filter(
+          (version) => version.toUpperCase() !== "LATEST"
+        )
+        setVersions(list)
         setHint(
           data.stale
             ? t("versionSelect.catalogCached", { source: data.source })
             : t("versionSelect.catalogSource", { source: data.source })
         )
-        if (!data.versions.includes(value) && value !== "LATEST") {
-          setCustom(true)
+        if (list.length > 0 && (!value || value.toUpperCase() === "LATEST" || !list.includes(value))) {
+          onChange(list[0]!)
         }
       } catch (err) {
         if (cancelled) {
           return
         }
-        setVersions(["LATEST"])
+        setVersions([])
         setHint(
           err instanceof ApiError
             ? err.message
@@ -117,8 +120,8 @@ export function VersionSelect({
           className="text-xs font-medium text-accent-fg hover:underline"
           onClick={() => {
             setCustom(false)
-            if (!versions.includes(value)) {
-              onChange("LATEST")
+            if (!versions.includes(value) && versions[0]) {
+              onChange(versions[0])
             }
           }}
         >

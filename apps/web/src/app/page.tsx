@@ -18,7 +18,7 @@ import {
 import type { Instance, InstancesResponse } from "@/lib/types"
 
 /** Match instance detail status poll — keeps home cards in sync across clients. */
-const HOME_POLL_MS = 15000
+const HOME_POLL_MS = 5000
 
 export default function ServersPage() {
   const { me, isLoading } = useAuth()

@@ -1,4 +1,4 @@
-import { access, readFile, readdir, rm, stat } from "node:fs/promises"
+import { access, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import { constants as fsConstants } from "node:fs"
 import path from "node:path"
 import { eq, inArray } from "drizzle-orm"
@@ -182,6 +182,10 @@ export async function recoverOrphanInstances(
       continue
     }
 
+    if (await pathExists(path.join(dir, ".marcternos-dismissed"))) {
+      continue
+    }
+
     const propsPath = path.join(dir, "server.properties")
     const eulaPath = path.join(dir, "eula.txt")
     if (!(await pathExists(propsPath)) && !(await pathExists(eulaPath))) {
@@ -217,7 +221,7 @@ export async function recoverOrphanInstances(
       id: folder,
       name: displayName,
       software,
-      version: "LATEST",
+      version: (await readInstalledMcVersion(dir)) ?? "26.1",
       memory: settings.defaultMemory,
       jvmArgs: "",
       mcPort,
@@ -322,7 +326,7 @@ export async function createInstance(
   const name = typeof body.name === "string" ? body.name.trim() : ""
   const software =
     typeof body.software === "string" ? body.software.toUpperCase() : "VANILLA"
-  const version = typeof body.version === "string" ? body.version : "LATEST"
+  const version = typeof body.version === "string" ? body.version.trim() : ""
   const memory =
     typeof body.memory === "string" && body.memory.trim()
       ? body.memory.trim()
@@ -341,6 +345,10 @@ export async function createInstance(
 
   if (!SOFTWARE.has(software)) {
     throw validation(`Unsupported software: ${software}`)
+  }
+
+  if (!version || version.toUpperCase() === "LATEST") {
+    throw validation("Elige una versión concreta. LATEST no está permitido.")
   }
 
   if (!Number.isInteger(mcPort) || mcPort < 1 || mcPort > 65535) {
@@ -421,6 +429,30 @@ export interface InstanceStatsDto {
   tps: number | null
   /** MSPT (ms) from RCON `/mspt` when available. */
   mspt: number | null
+  /** Join address host (LAN IP), never the panel DNS name. */
+  connectHost: string
+}
+
+async function readInstalledMcVersion(dir: string): Promise<string | null> {
+  let names: string[]
+  try {
+    names = await readdir(dir)
+  } catch {
+    return null
+  }
+  for (const name of names) {
+    const fabric = /^fabric-server-mc\.([0-9]+(?:\.[0-9]+)*)-/i.exec(name)
+    if (fabric?.[1]) {
+      return fabric[1]
+    }
+    const paper = /^(?:paper|purpur|spigot|forge).+?([0-9]+\.[0-9]+(?:\.[0-9]+)?)/i.exec(
+      name
+    )
+    if (paper?.[1]) {
+      return paper[1]
+    }
+  }
+  return null
 }
 
 function isLatestVersion(version: string): boolean {
@@ -507,8 +539,10 @@ export async function getInstanceStats(
 
   const stats = await docker.getStats(row)
   const configured = row.version.trim()
+  const installed = await readInstalledMcVersion(path.join(env.DATA_ROOT, id))
   const displayVersion =
     stats.resolvedVersion ||
+    installed ||
     (isLatestVersion(configured) ? "—" : configured)
 
   const { properties } = await getProperties(db, env, id)
@@ -563,7 +597,8 @@ export async function getInstanceStats(
     worldSizeLabel:
       worldSizeBytes != null ? formatSizeShort(worldSizeBytes) : "—",
     tps,
-    mspt
+    mspt,
+    connectHost: env.MC_CONNECT_HOST.trim()
   }
 }
 
@@ -794,11 +829,18 @@ export async function deleteInstance(
 
   await db.delete(instances).where(eq(instances.id, id))
 
+  const dataDir = path.join(env.DATA_ROOT, id)
   if (wipe) {
     try {
-      await rm(path.join(env.DATA_ROOT, id), { recursive: true, force: true })
+      await rm(dataDir, { recursive: true, force: true })
     } catch {
       // Row is gone; leftover files can be cleaned manually on the NAS.
+    }
+  } else {
+    try {
+      await writeFile(path.join(dataDir, ".marcternos-dismissed"), "1", "utf8")
+    } catch {
+      // Without the marker, the next list could reattach this folder.
     }
   }
 }

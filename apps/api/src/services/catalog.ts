@@ -24,8 +24,11 @@ export interface VersionCatalogDto {
 }
 
 function withLatest(versions: string[]): string[] {
-  const unique = Array.from(new Set(versions.filter(Boolean)))
-  return ["LATEST", ...unique.filter((v) => v.toUpperCase() !== "LATEST")]
+  return Array.from(
+    new Set(
+      versions.filter((version) => version && version.toUpperCase() !== "LATEST")
+    )
+  )
 }
 
 async function fetchMojangReleases(): Promise<string[]> {

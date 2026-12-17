@@ -228,16 +228,16 @@ function mapDockerState(state?: Docker.ContainerInspectInfo["State"]): DockerSta
     return "unknown"
   }
 
+  if (state.Restarting) {
+    return state.ExitCode && state.ExitCode !== 0 ? "error" : "starting"
+  }
+
   if (state.Running) {
     return "running"
   }
 
   if (state.Dead || state.OOMKilled) {
     return "error"
-  }
-
-  if (state.Restarting) {
-    return "starting"
   }
 
   if (state.Status === "created") {
@@ -481,8 +481,13 @@ export function createDockerService(env: Env): DockerService {
       if (props["generate-bonus-chest"] === "true") {
         envVars.push("BONUS_CHEST=TRUE")
       }
+      // itzg defaults allow-flight to false and overwrites the file on boot.
+      const allowFlight = props["allow-flight"]
+      envVars.push(
+        `ALLOW_FLIGHT=${allowFlight === "false" ? "FALSE" : "TRUE"}`
+      )
     } catch {
-      // No properties yet — itzg defaults
+      envVars.push("ALLOW_FLIGHT=TRUE")
     }
 
     try {

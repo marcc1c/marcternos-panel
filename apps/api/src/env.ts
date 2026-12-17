@@ -33,6 +33,8 @@ const envSchema = z.object({
   MC_MEMORY_LIMIT: z.string().default("4G"),
   DEFAULT_CPU_LIMIT: z.coerce.number().default(2),
   DEFAULT_MC_PORT: z.coerce.number().default(25565),
+  /** Address players use to join (LAN IP). Shown instead of the panel hostname. */
+  MC_CONNECT_HOST: z.string().default(""),
   /** When true, run `drizzle-kit push` once on boot before migrate/seed. */
   RUN_DB_PUSH: z
     .string()

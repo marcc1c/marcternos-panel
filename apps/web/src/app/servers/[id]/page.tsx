@@ -62,7 +62,7 @@ export default function InstanceDashboardPage() {
   const [consoleNote, setConsoleNote] = useState<string | null>(null)
   const [consolePaused, setConsolePaused] = useState(false)
   const [clearedView, setClearedView] = useState(false)
-  const [host, setHost] = useState("localhost")
+  const [host, setHost] = useState("")
   const consoleRef = useRef<HTMLPreElement>(null)
   const stickToBottom = useRef(true)
   const addressCopyTimer = useRef<number | null>(null)
@@ -108,10 +108,10 @@ export default function InstanceDashboardPage() {
   }, [])
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      setHost(window.location.hostname || "localhost")
+    if (stats?.connectHost) {
+      setHost(stats.connectHost)
     }
-  }, [])
+  }, [stats?.connectHost])
 
   useEffect(() => {
     if (!canRead || consolePaused) {
@@ -135,7 +135,7 @@ export default function InstanceDashboardPage() {
     return null
   }
 
-  const address = `${host}:${instance.mcPort}`
+  const address = host ? `${host}:${instance.mcPort}` : `:${instance.mcPort}`
   const cpuPercent = stats?.running ? (stats.cpuPercent ?? 0) : 0
   const cpuLabel =
     stats?.running && stats.cpuPercent != null
@@ -156,9 +156,9 @@ export default function InstanceDashboardPage() {
   const versionLabel =
     stats?.displayVersion && stats.displayVersion !== "—"
       ? stats.displayVersion
-      : instance.version.toUpperCase() === "LATEST"
-        ? t("common.emDash")
-        : instance.version
+      : instance.version && instance.version.toUpperCase() !== "LATEST"
+        ? instance.version
+        : t("common.emDash")
   const worldSizeLabel = stats?.worldSizeLabel ?? t("common.emDash")
   const liveTps = stats?.running ? (stats.tps ?? null) : null
   const liveMspt = stats?.running ? (stats.mspt ?? null) : null

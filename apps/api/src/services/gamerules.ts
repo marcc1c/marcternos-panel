@@ -4,6 +4,20 @@ import { instances } from "../db/schema.js"
 import { conflict, notFound, validation } from "../lib/errors.js"
 import type { DockerService } from "./docker.js"
 
+/** Toggles a player actually uses. Queried one by one over RCON. */
+export const BASIC_GAMERULES = [
+  "keepInventory",
+  "doImmediateRespawn",
+  "mobGriefing",
+  "doMobSpawning",
+  "doDaylightCycle",
+  "doWeatherCycle",
+  "doFireTick",
+  "naturalRegeneration",
+  "showDeathMessages",
+  "announceAdvancements"
+] as const
+
 /** Common Java Edition gamerules (query/set via RCON). */
 export const KNOWN_GAMERULES = [
   "announceAdvancements",
@@ -106,11 +120,29 @@ export async function listGamerules(
   docker: DockerService,
   instanceId: string
 ) {
-  const row = await requireRunningInstance(db, docker, instanceId)
+  const [existing] = await db
+    .select()
+    .from(instances)
+    .where(eq(instances.id, instanceId))
+    .limit(1)
+  if (!existing) {
+    throw notFound("Instance not found")
+  }
+  const live = await docker.inspectStatus(existing)
+  if (live.status !== "running") {
+    return {
+      rules: BASIC_GAMERULES.map((name) => ({ name, value: "", raw: "" })),
+      skipped: [],
+      offline: true,
+      source: "rcon" as const
+    }
+  }
+
+  const row = existing
   const rules: Array<{ name: string; value: string; raw: string }> = []
   const errors: Array<{ name: string; error: string }> = []
 
-  const names = [...KNOWN_GAMERULES]
+  const names = [...BASIC_GAMERULES]
   const concurrency = 6
   for (let i = 0; i < names.length; i += concurrency) {
     const batch = names.slice(i, i + concurrency)
@@ -152,6 +184,7 @@ export async function listGamerules(
   return {
     rules,
     skipped: errors,
+    offline: false,
     source: "rcon" as const
   }
 }

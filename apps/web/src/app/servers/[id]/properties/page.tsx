@@ -22,6 +22,98 @@ const SECTION_ICONS: Record<string, typeof Swords> = {
   network: Globe2
 }
 
+function ServerIconControl({
+  instanceId,
+  canEdit
+}: {
+  instanceId: string
+  canEdit: boolean
+}) {
+  const { t } = useI18n()
+  const [stamp, setStamp] = useState(() => Date.now())
+  const [missing, setMissing] = useState(false)
+  const [busyIcon, setBusyIcon] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+
+  const handleFile = async (file: File | undefined) => {
+    if (!file || !canEdit) {
+      return
+    }
+    setBusyIcon(true)
+    setNote(null)
+    try {
+      const bitmap = await createImageBitmap(file)
+      const canvas = document.createElement("canvas")
+      canvas.width = 64
+      canvas.height = 64
+      const ctx = canvas.getContext("2d")
+      if (!ctx) {
+        throw new Error("canvas")
+      }
+      ctx.drawImage(bitmap, 0, 0, 64, 64)
+      bitmap.close()
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (value) => (value ? resolve(value) : reject(new Error("png"))),
+          "image/png"
+        )
+      })
+      const body = new FormData()
+      body.append("file", blob, "server-icon.png")
+      const response = await fetch(`/api/instances/${instanceId}/server-icon`, {
+        method: "POST",
+        body,
+        credentials: "include"
+      })
+      if (!response.ok) {
+        throw new Error(await response.text())
+      }
+      setMissing(false)
+      setStamp(Date.now())
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : t("properties.serverIcon"))
+    } finally {
+      setBusyIcon(false)
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      {missing ? (
+        <span className="flex size-12 items-center justify-center rounded-lg bg-surface text-[10px] text-muted ring-1 ring-border">
+          64
+        </span>
+      ) : (
+        <img
+          src={`/api/instances/${instanceId}/server-icon?t=${stamp}`}
+          alt={t("properties.serverIcon")}
+          width={48}
+          height={48}
+          className="size-12 rounded-lg object-cover ring-1 ring-border"
+          onError={() => setMissing(true)}
+        />
+      )}
+      {canEdit ? (
+        <label className="cursor-pointer text-xs font-medium text-accent-fg hover:underline">
+          {busyIcon ? t("common.saving") : t("properties.serverIcon")}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="sr-only"
+            disabled={busyIcon}
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ""
+              void handleFile(file)
+            }}
+          />
+        </label>
+      ) : null}
+      {note ? <span className="text-xs text-danger-fg">{note}</span> : null}
+    </div>
+  )
+}
+
 export default function InstancePropertiesPage() {
   const { t } = useI18n()
   const { instanceId, busy, setBusy, setError, canEditProps } = useInstance()
@@ -74,6 +166,9 @@ export default function InstancePropertiesPage() {
       return raw
     }
     if (field.type === "boolean") {
+      if (field.key === "allow-flight") {
+        return "true"
+      }
       return "false"
     }
     return ""
@@ -220,16 +315,18 @@ export default function InstancePropertiesPage() {
           <p className="text-xs text-muted">{friendly}</p>
           {hint ? <p className="mt-0.5 text-xs text-muted/80">{hint}</p> : null}
         </div>
-        <Input
-          id={id}
-          className={field.key === "motd" ? "sm:max-w-md" : "sm:max-w-40"}
-          type={field.type === "number" ? "number" : "text"}
-          min={field.min}
-          max={field.max}
-          value={value}
-          disabled={!canEditProps || busy}
-          onChange={(event) => setFieldValue(field.key, event.target.value)}
-        />
+        <div>
+          <Input
+            id={id}
+            className={field.key === "motd" ? "sm:max-w-md" : "sm:max-w-40"}
+            type={field.type === "number" ? "number" : "text"}
+            min={field.min}
+            max={field.max}
+            value={value}
+            disabled={!canEditProps || busy}
+            onChange={(event) => setFieldValue(field.key, event.target.value)}
+          />
+        </div>
       </div>
     )
   }
@@ -246,6 +343,18 @@ export default function InstancePropertiesPage() {
           {savedNote}
         </p>
       ) : null}
+
+      <article className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
+        <div>
+          <h2 className="font-[family-name:var(--font-display)] text-lg text-foreground">
+            {t("properties.serverIcon")}
+          </h2>
+          <p className="mt-1 max-w-xl text-sm text-muted">
+            {t("properties.serverIconHint")}
+          </p>
+        </div>
+        <ServerIconControl instanceId={instanceId} canEdit={canEditProps} />
+      </article>
 
       <form onSubmit={(event) => void handleSaveTyped(event)} className="space-y-5">
         <div className="grid gap-5 xl:grid-cols-2">

@@ -192,6 +192,55 @@ export async function openDownloadStream(
   }
 }
 
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+/** Minecraft server-list image. Always `server-icon.png` at the instance root. */
+export async function saveServerIcon(
+  db: Db,
+  env: Env,
+  instanceId: string,
+  fileStream: NodeJS.ReadableStream
+) {
+  await requireInstance(db, instanceId)
+  const chunks: Buffer[] = []
+  for await (const chunk of fileStream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+    if (chunks.reduce((sum, part) => sum + part.length, 0) > 512_000) {
+      throw validation("La imagen pasa de 512 KB")
+    }
+  }
+  const body = Buffer.concat(chunks)
+  if (body.length < PNG_MAGIC.length || !body.subarray(0, 8).equals(PNG_MAGIC)) {
+    throw validation("La foto tiene que ser un PNG")
+  }
+  const root = rootFor(env, instanceId)
+  await ensureInstanceDataDir(root)
+  const target = path.join(root, "server-icon.png")
+  await writeFile(target, body)
+  await ensureMcWritable(target)
+  return { path: "server-icon.png", size: body.length }
+}
+
+export async function readServerIcon(db: Db, env: Env, instanceId: string) {
+  await requireInstance(db, instanceId)
+  const target = path.join(rootFor(env, instanceId), "server-icon.png")
+  try {
+    const info = await stat(target)
+    if (!info.isFile()) {
+      throw notFound("No server icon")
+    }
+    return {
+      stream: createReadStream(target),
+      size: info.size
+    }
+  } catch (error) {
+    if (error instanceof Error && "statusCode" in error) {
+      throw error
+    }
+    throw notFound("No server icon")
+  }
+}
+
 export async function saveUpload(
   db: Db,
   env: Env,
