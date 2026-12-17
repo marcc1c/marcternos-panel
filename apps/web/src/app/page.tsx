@@ -216,15 +216,6 @@ export default function ServersPage() {
                   ? t("servers.emptyCanCreate")
                   : t("servers.emptyNoPermission")}
               </p>
-              {canCreate ? (
-                <Link
-                  href="/servers/new"
-                  className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-sm font-medium text-white transition hover:bg-accent-deep"
-                >
-                  <Plus className="size-4" aria-hidden />
-                  {t("servers.createWizard")}
-                </Link>
-              ) : null}
             </div>
           ) : null}
 
