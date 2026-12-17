@@ -1,4 +1,5 @@
-import { readdir, rm, stat } from "node:fs/promises"
+import { access, readFile, readdir, rm, stat } from "node:fs/promises"
+import { constants as fsConstants } from "node:fs"
 import path from "node:path"
 import { eq, inArray } from "drizzle-orm"
 import type { Env } from "../env.js"
@@ -107,12 +108,156 @@ async function syncFromDocker(
   }
 }
 
+async function pathExists(target: string): Promise<boolean> {
+  try {
+    await access(target, fsConstants.F_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function inferSoftwareFromFiles(fileNames: string[]): InstanceRow["software"] {
+  const joined = fileNames.join("\n").toLowerCase()
+  if (joined.includes("fabric")) return "FABRIC"
+  if (joined.includes("quilt")) return "QUILT"
+  if (joined.includes("forge") || joined.includes("neoforge")) return "FORGE"
+  if (joined.includes("purpur")) return "PURPUR"
+  if (joined.includes("paper")) return "PAPER"
+  if (joined.includes("spigot")) return "SPIGOT"
+  return "VANILLA"
+}
+
+/**
+ * Re-attach panel rows for world folders still on disk after a false
+ * auto-delete (or manual DB wipe). Folder name is the instance id (`inst_…`).
+ */
+export async function recoverOrphanInstances(
+  db: Db,
+  docker: DockerService,
+  env: Env
+): Promise<number> {
+  const existing = await db.select({ id: instances.id, mcPort: instances.mcPort }).from(instances)
+  const have = new Set(existing.map((row) => row.id))
+  const usedPorts = new Set(existing.map((row) => row.mcPort))
+
+  let entries: string[]
+  try {
+    entries = await readdir(env.DATA_ROOT)
+  } catch {
+    return 0
+  }
+
+  const settings = await getSettings(db, env)
+  let recovered = 0
+  let nextPort = settings.defaultMcPort
+
+  const takePort = () => {
+    while (usedPorts.has(nextPort) && nextPort < 65535) {
+      nextPort += 1
+    }
+    const port = nextPort
+    usedPorts.add(port)
+    nextPort += 1
+    return port
+  }
+
+  for (const folder of entries) {
+    if (!folder.startsWith("inst_")) {
+      continue
+    }
+    if (have.has(folder)) {
+      continue
+    }
+
+    const dir = path.join(env.DATA_ROOT, folder)
+    const st = await stat(dir).catch(() => null)
+    if (!st?.isDirectory()) {
+      continue
+    }
+
+    const propsPath = path.join(dir, "server.properties")
+    const eulaPath = path.join(dir, "eula.txt")
+    if (!(await pathExists(propsPath)) && !(await pathExists(eulaPath))) {
+      continue
+    }
+
+    let levelName = "world"
+    try {
+      const raw = await readFile(propsPath, "utf8")
+      for (const line of raw.split(/\r?\n/)) {
+        const trimmed = line.trim()
+        if (!trimmed || trimmed.startsWith("#")) continue
+        const eqIndex = trimmed.indexOf("=")
+        if (eqIndex === -1) continue
+        const key = trimmed.slice(0, eqIndex).trim()
+        const value = trimmed.slice(eqIndex + 1)
+        if (key === "level-name" && value.trim()) {
+          levelName = value.trim()
+        }
+      }
+    } catch {
+      // keep default
+    }
+
+    const files = await readdir(dir).catch(() => [] as string[])
+    const software = inferSoftwareFromFiles(files)
+    const displayName =
+      levelName !== "world" ? levelName : folder.replace(/^inst_/, "world-")
+    const mcPort = takePort()
+    const now = new Date()
+
+    await db.insert(instances).values({
+      id: folder,
+      name: displayName,
+      software,
+      version: "LATEST",
+      memory: settings.defaultMemory,
+      jvmArgs: "",
+      mcPort,
+      status: "stopped",
+      containerId: null,
+      createdAt: now,
+      updatedAt: now
+    })
+
+    have.add(folder)
+    recovered += 1
+
+    // Attach running/exited container if still present (label / name).
+    try {
+      const [row] = await db
+        .select()
+        .from(instances)
+        .where(eq(instances.id, folder))
+        .limit(1)
+      if (row) {
+        await syncFromDocker(db, docker, row)
+      }
+    } catch {
+      // Keep recovered row even if Docker sync fails.
+    }
+  }
+
+  return recovered
+}
+
 /** List instances, optionally filtered to visible ids. */
 export async function listInstances(
   db: Db,
   docker: DockerService,
+  env: Env,
   filter: string[] | "all"
 ): Promise<InstanceDto[]> {
+  // Heal panel rows for worlds that still exist under DATA_ROOT.
+  if (filter === "all") {
+    try {
+      await recoverOrphanInstances(db, docker, env)
+    } catch {
+      // Listing must not fail because recovery failed.
+    }
+  }
+
   const rows =
     filter === "all"
       ? await db.select().from(instances)

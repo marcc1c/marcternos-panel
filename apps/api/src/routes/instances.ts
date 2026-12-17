@@ -15,6 +15,7 @@ import {
   deleteInstance,
   getInstance,
   listInstances,
+  recoverOrphanInstances,
   restartInstance,
   startInstance,
   stopInstance,
@@ -29,8 +30,26 @@ export function registerInstanceRoutes(
     const session = await requireSession(request, deps.auth, deps.db)
     assertPermission(session.grants, PERMISSIONS.INSTANCE_VIEW)
     const filter = visibleInstanceFilter(session.grants)
-    const items = await listInstances(deps.db, deps.docker, filter)
+    const items = await listInstances(deps.db, deps.docker, deps.env, filter)
     return { instances: items }
+  })
+
+  app.post("/api/instances/recover", async (request) => {
+    const session = await requireSession(request, deps.auth, deps.db)
+    assertPermission(session.grants, PERMISSIONS.INSTANCE_CREATE)
+    const recovered = await recoverOrphanInstances(
+      deps.db,
+      deps.docker,
+      deps.env
+    )
+    await writeAudit(deps.db, {
+      action: "instance.recover",
+      userId: session.user.id,
+      userEmail: session.user.email,
+      instanceId: null,
+      meta: { recovered }
+    })
+    return { recovered }
   })
 
   app.post("/api/instances", async (request, reply) => {
