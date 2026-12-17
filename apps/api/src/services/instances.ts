@@ -4,7 +4,13 @@ import path from "node:path"
 import { eq, inArray } from "drizzle-orm"
 import type { Env } from "../env.js"
 import type { Db } from "../db/index.js"
-import { instances, type InstanceRow } from "../db/schema.js"
+import {
+  backups,
+  instanceMembers,
+  instances,
+  permissionGrants,
+  type InstanceRow
+} from "../db/schema.js"
 import { createId } from "../lib/ids.js"
 import { ApiError, conflict, notFound, validation } from "../lib/errors.js"
 import { ensureInstanceDataDir } from "../lib/instance-data-dir.js"
@@ -781,9 +787,18 @@ export async function deleteInstance(
     // or Docker returns a transient inspect/remove error.
   }
 
+  // Clear dependents first — older NAS schemas may lack ON DELETE CASCADE.
+  await db.delete(backups).where(eq(backups.instanceId, id))
+  await db.delete(instanceMembers).where(eq(instanceMembers.instanceId, id))
+  await db.delete(permissionGrants).where(eq(permissionGrants.instanceId, id))
+
   await db.delete(instances).where(eq(instances.id, id))
 
   if (wipe) {
-    await rm(path.join(env.DATA_ROOT, id), { recursive: true, force: true })
+    try {
+      await rm(path.join(env.DATA_ROOT, id), { recursive: true, force: true })
+    } catch {
+      // Row is gone; leftover files can be cleaned manually on the NAS.
+    }
   }
 }

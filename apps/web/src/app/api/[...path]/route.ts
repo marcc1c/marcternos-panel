@@ -66,11 +66,22 @@ async function proxyRequest(
   }
 
   const method = request.method.toUpperCase()
-  const hasBody = method !== "GET" && method !== "HEAD"
+  // DELETE/GET/HEAD must not forward an empty body + content-type: Fastify
+  // then 500s with "Body cannot be empty when content-type is set to application/json".
+  const mayHaveBody =
+    method !== "GET" && method !== "HEAD" && method !== "DELETE"
 
   let body: ArrayBuffer | undefined
-  if (hasBody) {
+  if (mayHaveBody) {
     body = await request.arrayBuffer()
+  }
+
+  const forwardBody =
+    mayHaveBody && body && body.byteLength > 0 ? body.slice(0) : undefined
+
+  if (!forwardBody) {
+    headers.delete("content-type")
+    headers.delete("content-length")
   }
 
   // Retry briefly — API often listens a few seconds after web on NAS boot
@@ -83,7 +94,7 @@ async function proxyRequest(
       upstream = await fetch(targetUrl, {
         method,
         headers,
-        body: hasBody && body ? body.slice(0) : undefined,
+        body: forwardBody,
         redirect: "manual"
       })
       lastError = null
