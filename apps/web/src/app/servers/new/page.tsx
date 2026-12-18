@@ -136,7 +136,7 @@ const EMPTY: WizardForm = {
   generateStructures: true,
   bonusChest: false,
   maxWorldSize: "",
-  startAfter: true
+  startAfter: false
 }
 
 function randomSeed(): string {
@@ -152,13 +152,8 @@ function isValidMemory(value: string): boolean {
   return /^\d+[mMgG]$/.test(value.trim())
 }
 
-function nextFreePort(usedPorts: number[], start = 25565): number {
-  const used = new Set(usedPorts)
-  let port = start
-  while (used.has(port) && port < 65535) {
-    port += 1
-  }
-  return port
+function namesMatch(left: string, right: string): boolean {
+  return left.trim().toLowerCase() === right.trim().toLowerCase()
 }
 
 export default function CreateWorldPage() {
@@ -169,6 +164,7 @@ export default function CreateWorldPage() {
 
   const [form, setForm] = useState<WizardForm>(EMPTY)
   const [usedPorts, setUsedPorts] = useState<number[]>([])
+  const [usedNames, setUsedNames] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [stepNote, setStepNote] = useState<string | null>(null)
@@ -192,12 +188,9 @@ export default function CreateWorldPage() {
         if (cancelled) {
           return
         }
-        const ports = (data.instances ?? []).map((instance) => instance.mcPort)
-        setUsedPorts(ports)
-        setForm((current) => ({
-          ...current,
-          mcPort: nextFreePort(ports)
-        }))
+        const instances = data.instances ?? []
+        setUsedPorts(instances.map((instance) => instance.mcPort))
+        setUsedNames(instances.map((instance) => instance.name))
       } catch {
         // Keep the default port if the list cannot be loaded.
       }
@@ -225,6 +218,11 @@ export default function CreateWorldPage() {
 
     if (!isValidLevelName(levelName)) {
       setError(t("createWorld.levelNameInvalid"))
+      return
+    }
+
+    if (usedNames.some((used) => namesMatch(used, name))) {
+      setError(t("createWorld.nameTaken"))
       return
     }
 
@@ -313,6 +311,11 @@ export default function CreateWorldPage() {
     }
   }
 
+  const nameTaken =
+    form.name.trim().length > 0 &&
+    usedNames.some((used) => namesMatch(used, form.name))
+  const portTaken = usedPorts.includes(form.mcPort)
+
   const summaryName = form.name.trim() || t("createWorld.summaryEmpty")
   const summaryVersion = form.version.trim() || t("createWorld.summaryEmpty")
   const summaryMode = form.hardcore
@@ -384,7 +387,13 @@ export default function CreateWorldPage() {
                     }
                     placeholder={t("createWorld.instanceNamePlaceholder")}
                     disabled={busy}
+                    aria-invalid={nameTaken}
                   />
+                  {nameTaken ? (
+                    <span className="text-xs text-danger-fg" role="alert">
+                      {t("createWorld.nameTaken")}
+                    </span>
+                  ) : null}
                 </Field>
 
                 <div
@@ -502,7 +511,13 @@ export default function CreateWorldPage() {
                         }))
                       }
                       disabled={busy}
+                      aria-invalid={portTaken}
                     />
+                    {portTaken ? (
+                      <span className="text-xs text-danger-fg" role="alert">
+                        {t("createWorld.portTaken")}
+                      </span>
+                    ) : null}
                   </Field>
                 </div>
               </section>
@@ -549,48 +564,29 @@ export default function CreateWorldPage() {
                   </div>
                 </Field>
 
-                <div>
-                  <p className="mb-2 text-sm font-medium text-foreground">
-                    {t("createWorld.levelType")}
-                  </p>
-                  <div
-                    className="grid gap-3 sm:grid-cols-2"
-                    role="radiogroup"
-                    aria-label={t("createWorld.levelType")}
+                <Field
+                  label={t("createWorld.levelType")}
+                  htmlFor="cw-level-type"
+                  hint={t(LEVEL_TYPE_HINT_KEYS[form.levelType])}
+                >
+                  <Select
+                    id="cw-level-type"
+                    value={form.levelType}
+                    disabled={busy}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        levelType: event.target.value as LevelType
+                      }))
+                    }
                   >
-                    {LEVEL_TYPES.map((type) => {
-                      const selected = form.levelType === type
-                      return (
-                        <button
-                          key={type}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          disabled={busy}
-                          onClick={() =>
-                            setForm((current) => ({
-                              ...current,
-                              levelType: type
-                            }))
-                          }
-                          className={cn(
-                            "rounded-2xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
-                            selected
-                              ? "border-accent bg-accent-soft"
-                              : "border-border bg-surface/60 hover:border-accent/40 hover:bg-surface-muted"
-                          )}
-                        >
-                          <span className="block text-sm font-semibold text-foreground">
-                            {t(LEVEL_TYPE_LABEL_KEYS[type])}
-                          </span>
-                          <span className="mt-1 block text-xs text-muted">
-                            {t(LEVEL_TYPE_HINT_KEYS[type])}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
+                    {LEVEL_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {t(LEVEL_TYPE_LABEL_KEYS[type])}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
 
                 <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-surface/50 px-4 py-3">
                   <span>
@@ -810,7 +806,7 @@ export default function CreateWorldPage() {
                 <Button
                   type="submit"
                   className="w-full"
-                  disabled={busy || !canCreate}
+                  disabled={busy || !canCreate || nameTaken || portTaken}
                 >
                   <Sparkles className="size-4" aria-hidden />
                   {busy ? t("createWorld.creating") : t("createWorld.submit")}

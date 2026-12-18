@@ -181,6 +181,7 @@ export interface InstanceStats {
   tps: number | null
   mspt: number | null
   connectHost?: string
+  startedAt?: string | null
 }
 
 export interface LogsResponse {

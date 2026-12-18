@@ -134,7 +134,8 @@ export function InstanceGamerulesPanel({
                 return null
               }
               const booleanRule = isBooleanRule(rule)
-              const on = rule.value.toLowerCase() === "true"
+              const normalized = rule.value.trim().toLowerCase()
+              const on = normalized === "true" || normalized === "1"
               return (
                 <div
                   key={rule.name}

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 interface BrandLogoProps {
   /** Pass `false` to render a non-link mark (footer / login hero). */
   href?: string | false
-  size?: "xs" | "sm" | "md" | "lg"
+  size?: "xs" | "sm" | "md" | "lg" | "xl"
   className?: string
   priority?: boolean
 }
@@ -19,6 +19,12 @@ const sizeMap = {
     height: 62,
     className: "h-12 w-auto sm:h-14",
     pad: "px-4 py-3"
+  },
+  xl: {
+    width: 196,
+    height: 50,
+    className: "h-11 w-auto",
+    pad: "px-3 py-2"
   }
 } as const
 

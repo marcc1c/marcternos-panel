@@ -38,6 +38,24 @@ import {
 } from "@/lib/types"
 import { copyToClipboard } from "@/lib/utils"
 
+function formatUptime(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const days = Math.floor(total / 86400)
+  const hours = Math.floor((total % 86400) / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const seconds = total % 60
+  if (days > 0) {
+    return `${days}d ${hours}h ${minutes}m`
+  }
+  if (hours > 0) {
+    return `${hours}h ${minutes}m ${String(seconds).padStart(2, "0")}s`
+  }
+  if (minutes > 0) {
+    return `${minutes}m ${String(seconds).padStart(2, "0")}s`
+  }
+  return `${seconds}s`
+}
+
 export default function InstanceDashboardPage() {
   const { t } = useI18n()
   const {
@@ -47,7 +65,6 @@ export default function InstanceDashboardPage() {
     setBusy,
     setError,
     logs,
-    logSource,
     onlineCount,
     stats,
     canRead,
@@ -63,6 +80,7 @@ export default function InstanceDashboardPage() {
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
   const [consoleNote, setConsoleNote] = useState<string | null>(null)
   const [consolePaused, setConsolePaused] = useState(false)
+  const [nowMs, setNowMs] = useState(() => Date.now())
   const [clearedView, setClearedView] = useState(false)
   const [host, setHost] = useState("")
   const consoleRef = useRef<HTMLPreElement>(null)
@@ -100,6 +118,19 @@ export default function InstanceDashboardPage() {
       copyStatusTimer.current = null
     }, COPY_FEEDBACK_MS)
   }
+
+  useEffect(() => {
+    if (!stats?.running || !stats.startedAt) {
+      return
+    }
+    setNowMs(Date.now())
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, 1000)
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [stats?.running, stats?.startedAt])
 
   useEffect(() => {
     return () => {
@@ -171,6 +202,13 @@ export default function InstanceDashboardPage() {
   const tpsPct = tpsBarPercent(liveTps)
   const msptPct = msptBarPercent(liveMspt)
   const msptMarkPct = msptBadMarkPercent()
+  const startedAtMs = stats?.startedAt ? Date.parse(stats.startedAt) : Number.NaN
+  const uptimeLabel =
+    stats?.running && Number.isFinite(startedAtMs)
+      ? t("instance.uptimeActive", {
+          uptime: formatUptime(nowMs - startedAtMs)
+        })
+      : t("status.stopped")
   const visibleLogs = clearedView ? [] : logs
   const consoleText =
     visibleLogs.length > 0 ? visibleLogs.join("\n") : t("instance.noLogs")
@@ -475,11 +513,7 @@ export default function InstanceDashboardPage() {
             <h2 className="text-base font-bold text-foreground">
               {t("instance.liveConsole")}
             </h2>
-            <p className="text-sm text-muted">
-              {t("instance.logsMeta", {
-                source: logSource || t("common.emDash")
-              })}
-            </p>
+            <p className="text-sm text-muted">{uptimeLabel}</p>
             {consoleNote ? (
               <p className="text-xs text-accent-fg" role="status">
                 {consoleNote}

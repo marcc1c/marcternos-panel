@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Field, Input, Select } from "@/components/ui/field"
+import { useEffect, useRef, useState } from "react"
+import { Field, Select } from "@/components/ui/field"
 import { useI18n } from "@/i18n/locale-provider"
 import { ApiError, apiFetch } from "@/lib/api"
 import type { InstanceSoftware } from "@/lib/types"
@@ -32,11 +32,19 @@ export function VersionSelect({
   const { t } = useI18n()
   const [versions, setVersions] = useState<string[]>([])
   const [hint, setHint] = useState<string | null>(null)
-  const [custom, setCustom] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const onChangeRef = useRef(onChange)
+  const valueRef = useRef(value)
+
+  onChangeRef.current = onChange
+  valueRef.current = value
 
   useEffect(() => {
     let cancelled = false
+    setLoading(true)
     setHint(null)
+    setVersions([])
+
     void (async () => {
       try {
         const data = await apiFetch<VersionCatalogResponse>(
@@ -54,8 +62,12 @@ export function VersionSelect({
             ? t("versionSelect.catalogCached", { source: data.source })
             : t("versionSelect.catalogSource", { source: data.source })
         )
-        if (list.length > 0 && (!value || value.toUpperCase() === "LATEST" || !list.includes(value))) {
-          onChange(list[0]!)
+        const current = valueRef.current.trim()
+        if (
+          list.length > 0 &&
+          (!current || current.toUpperCase() === "LATEST")
+        ) {
+          onChangeRef.current(list[0]!)
         }
       } catch (err) {
         if (cancelled) {
@@ -63,71 +75,49 @@ export function VersionSelect({
         }
         setVersions([])
         setHint(
-          err instanceof ApiError
-            ? err.message
-            : t("versionSelect.loadError")
+          err instanceof ApiError ? err.message : t("versionSelect.loadError")
         )
-        setCustom(true)
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
       }
     })()
+
     return () => {
       cancelled = true
     }
   }, [software, t])
 
-  const inList = versions.includes(value)
+  const options =
+    value && !versions.includes(value) ? [value, ...versions] : versions
+  const selectValue = options.includes(value) ? value : ""
 
   return (
-    <div className="space-y-2">
-      <Field
-        label={t("versionSelect.label")}
-        htmlFor={id}
-        hint={hint ?? t("versionSelect.hintDefault")}
+    <Field
+      label={t("versionSelect.label")}
+      htmlFor={id}
+      hint={hint ?? t("versionSelect.hintDefault")}
+    >
+      <Select
+        id={id}
+        disabled={disabled || loading || options.length === 0}
+        value={selectValue}
+        onChange={(event) => onChange(event.target.value)}
       >
-        {custom || !inList ? (
-          <Input
-            id={id}
-            disabled={disabled}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            placeholder={t("versionSelect.placeholder")}
-          />
-        ) : (
-          <Select
-            id={id}
-            disabled={disabled}
-            value={value}
-            onChange={(event) => {
-              if (event.target.value === "__custom__") {
-                setCustom(true)
-                return
-              }
-              onChange(event.target.value)
-            }}
-          >
-            {versions.map((version) => (
-              <option key={version} value={version}>
-                {version}
-              </option>
-            ))}
-            <option value="__custom__">{t("versionSelect.other")}</option>
-          </Select>
+        {selectValue ? null : (
+          <option value="" disabled>
+            {loading
+              ? t("versionSelect.loading")
+              : t("versionSelect.placeholder")}
+          </option>
         )}
-      </Field>
-      {custom || !inList ? (
-        <button
-          type="button"
-          className="text-xs font-medium text-accent-fg hover:underline"
-          onClick={() => {
-            setCustom(false)
-            if (!versions.includes(value) && versions[0]) {
-              onChange(versions[0])
-            }
-          }}
-        >
-          {t("versionSelect.backToCatalog")}
-        </button>
-      ) : null}
-    </div>
+        {options.map((version) => (
+          <option key={version} value={version}>
+            {version}
+          </option>
+        ))}
+      </Select>
+    </Field>
   )
 }

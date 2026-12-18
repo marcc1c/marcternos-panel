@@ -62,10 +62,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [t])
 
   const signOut = useCallback(async () => {
-    if (authDisabled) {
-      return
-    }
-
     try {
       await apiFetch("/api/auth/sign-out", { method: "POST", body: {} })
     } catch {
@@ -74,7 +70,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     setMe(null)
     router.replace("/login")
-  }, [authDisabled, router])
+  }, [router])
 
   useEffect(() => {
     let cancelled = false

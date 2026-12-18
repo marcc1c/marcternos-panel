@@ -65,12 +65,6 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
         ]
       },
       {
-        key: "pvp",
-        type: "boolean",
-        labelKey: "properties.pvp",
-        infoKey: "properties.infoPvp"
-      },
-      {
         key: "gamemode",
         type: "select",
         labelKey: "properties.gamemode",

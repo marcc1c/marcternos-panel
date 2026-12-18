@@ -16,43 +16,51 @@ interface GameruleDef {
   name: string
   kind: GameruleKind
   defaultValue: string
+  /** Java 1.21.11+ id. Omitted when the modern rule is no longer the same type. */
+  modernName?: string
 }
 
 /** Rules shown in the panel. Booleans are toggles; numbers get an input. */
 export const PANEL_GAMERULES: GameruleDef[] = [
-  { name: "keepInventory", kind: "boolean", defaultValue: "false" },
-  { name: "doImmediateRespawn", kind: "boolean", defaultValue: "false" },
-  { name: "playersSleepingPercentage", kind: "number", defaultValue: "100" },
-  { name: "showDeathMessages", kind: "boolean", defaultValue: "true" },
-  { name: "announceAdvancements", kind: "boolean", defaultValue: "true" },
-  { name: "naturalRegeneration", kind: "boolean", defaultValue: "true" },
-  { name: "forgiveDeadPlayers", kind: "boolean", defaultValue: "true" },
-  { name: "universalAnger", kind: "boolean", defaultValue: "false" },
-  { name: "doInsomnia", kind: "boolean", defaultValue: "true" },
-  { name: "fallDamage", kind: "boolean", defaultValue: "true" },
-  { name: "fireDamage", kind: "boolean", defaultValue: "true" },
-  { name: "drowningDamage", kind: "boolean", defaultValue: "true" },
-  { name: "freezeDamage", kind: "boolean", defaultValue: "true" },
-  { name: "doDaylightCycle", kind: "boolean", defaultValue: "true" },
-  { name: "doWeatherCycle", kind: "boolean", defaultValue: "true" },
-  { name: "doFireTick", kind: "boolean", defaultValue: "true" },
-  { name: "randomTickSpeed", kind: "number", defaultValue: "3" },
-  { name: "spawnRadius", kind: "number", defaultValue: "10" },
-  { name: "maxEntityCramming", kind: "number", defaultValue: "24" },
-  { name: "maxCommandChainLength", kind: "number", defaultValue: "65536" },
-  { name: "commandBlockOutput", kind: "boolean", defaultValue: "true" },
-  { name: "sendCommandFeedback", kind: "boolean", defaultValue: "true" },
-  { name: "logAdminCommands", kind: "boolean", defaultValue: "true" },
-  { name: "doMobSpawning", kind: "boolean", defaultValue: "true" },
-  { name: "doMobLoot", kind: "boolean", defaultValue: "true" },
-  { name: "mobGriefing", kind: "boolean", defaultValue: "true" },
-  { name: "doEntityDrops", kind: "boolean", defaultValue: "true" },
-  { name: "doPatrolSpawning", kind: "boolean", defaultValue: "true" },
-  { name: "doTraderSpawning", kind: "boolean", defaultValue: "true" },
-  { name: "doWardenSpawning", kind: "boolean", defaultValue: "true" },
-  { name: "doTileDrops", kind: "boolean", defaultValue: "true" },
-  { name: "doLimitedCrafting", kind: "boolean", defaultValue: "false" },
-  { name: "projectilesCanBreakBlocks", kind: "boolean", defaultValue: "true" }
+  { name: "pvp", kind: "boolean", defaultValue: "true", modernName: "pvp" },
+  { name: "keepInventory", kind: "boolean", defaultValue: "false", modernName: "keep_inventory" },
+  { name: "doImmediateRespawn", kind: "boolean", defaultValue: "false", modernName: "immediate_respawn" },
+  { name: "playersSleepingPercentage", kind: "number", defaultValue: "100", modernName: "players_sleeping_percentage" },
+  { name: "showDeathMessages", kind: "boolean", defaultValue: "true", modernName: "show_death_messages" },
+  { name: "announceAdvancements", kind: "boolean", defaultValue: "true", modernName: "show_advancement_messages" },
+  { name: "naturalRegeneration", kind: "boolean", defaultValue: "true", modernName: "natural_health_regeneration" },
+  { name: "forgiveDeadPlayers", kind: "boolean", defaultValue: "true", modernName: "forgive_dead_players" },
+  { name: "universalAnger", kind: "boolean", defaultValue: "false", modernName: "universal_anger" },
+  { name: "doInsomnia", kind: "boolean", defaultValue: "true", modernName: "spawn_phantoms" },
+  { name: "fallDamage", kind: "boolean", defaultValue: "true", modernName: "fall_damage" },
+  { name: "fireDamage", kind: "boolean", defaultValue: "true", modernName: "fire_damage" },
+  { name: "drowningDamage", kind: "boolean", defaultValue: "true", modernName: "drowning_damage" },
+  { name: "freezeDamage", kind: "boolean", defaultValue: "true", modernName: "freeze_damage" },
+  { name: "doDaylightCycle", kind: "boolean", defaultValue: "true", modernName: "advance_time" },
+  { name: "doWeatherCycle", kind: "boolean", defaultValue: "true", modernName: "advance_weather" },
+  {
+    name: "doFireTick",
+    kind: "boolean",
+    defaultValue: "true",
+    modernName: "fire_spread_radius_around_player"
+  },
+  { name: "randomTickSpeed", kind: "number", defaultValue: "3", modernName: "random_tick_speed" },
+  { name: "spawnRadius", kind: "number", defaultValue: "10", modernName: "respawn_radius" },
+  { name: "maxEntityCramming", kind: "number", defaultValue: "24", modernName: "max_entity_cramming" },
+  { name: "maxCommandChainLength", kind: "number", defaultValue: "65536", modernName: "max_command_sequence_length" },
+  { name: "commandBlockOutput", kind: "boolean", defaultValue: "true", modernName: "command_block_output" },
+  { name: "sendCommandFeedback", kind: "boolean", defaultValue: "true", modernName: "send_command_feedback" },
+  { name: "logAdminCommands", kind: "boolean", defaultValue: "true", modernName: "log_admin_commands" },
+  { name: "doMobSpawning", kind: "boolean", defaultValue: "true", modernName: "spawn_mobs" },
+  { name: "doMobLoot", kind: "boolean", defaultValue: "true", modernName: "mob_drops" },
+  { name: "mobGriefing", kind: "boolean", defaultValue: "true", modernName: "mob_griefing" },
+  { name: "doEntityDrops", kind: "boolean", defaultValue: "true", modernName: "entity_drops" },
+  { name: "doPatrolSpawning", kind: "boolean", defaultValue: "true", modernName: "spawn_patrols" },
+  { name: "doTraderSpawning", kind: "boolean", defaultValue: "true", modernName: "spawn_wandering_traders" },
+  { name: "doWardenSpawning", kind: "boolean", defaultValue: "true", modernName: "spawn_wardens" },
+  { name: "doTileDrops", kind: "boolean", defaultValue: "true", modernName: "block_drops" },
+  { name: "doLimitedCrafting", kind: "boolean", defaultValue: "false", modernName: "limited_crafting" },
+  { name: "projectilesCanBreakBlocks", kind: "boolean", defaultValue: "true", modernName: "projectiles_can_break_blocks" }
 ]
 
 const RULE_BY_NAME = new Map(PANEL_GAMERULES.map((rule) => [rule.name, rule]))
@@ -62,9 +70,66 @@ function camelToSnake(name: string): string {
   return name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
 }
 
-function ruleFileKeys(name: string): string[] {
-  const snake = camelToSnake(name)
-  return [name, snake, `minecraft:${snake}`, `minecraft:${name}`]
+function uniqueNames(names: string[]): string[] {
+  return [...new Set(names.filter(Boolean))]
+}
+
+function ruleFileKeys(rule: GameruleDef): string[] {
+  const snake = camelToSnake(rule.name)
+  const modern = rule.modernName ?? snake
+  return uniqueNames([
+    rule.name,
+    snake,
+    modern,
+    `minecraft:${modern}`,
+    `minecraft:${snake}`,
+    `minecraft:${rule.name}`
+  ])
+}
+
+function rconNames(rule: GameruleDef): string[] {
+  const snake = camelToSnake(rule.name)
+  const modern = rule.modernName
+  return uniqueNames([
+    modern ?? "",
+    modern ? `minecraft:${modern}` : "",
+    rule.name,
+    snake,
+    `minecraft:${snake}`
+  ])
+}
+
+function storedToPanelValue(
+  kind: GameruleKind,
+  entry: { type?: string; value?: unknown } | undefined
+): string | null {
+  if (!entry || entry.value === undefined || entry.value === null) {
+    return null
+  }
+
+  if (kind === "boolean") {
+    const raw = entry.value
+    if (raw === true || raw === 1 || raw === "1") {
+      return "true"
+    }
+    if (raw === false || raw === 0 || raw === "0") {
+      return "false"
+    }
+    const text = String(raw).trim().toLowerCase()
+    if (text === "true" || text === "false") {
+      return text
+    }
+    return null
+  }
+
+  return String(entry.value)
+}
+
+function panelToModernNbt(kind: GameruleKind, value: string) {
+  if (kind === "boolean") {
+    return { type: "byte" as const, value: value === "true" ? 1 : 0 }
+  }
+  return { type: "int" as const, value: Number.parseInt(value, 10) }
 }
 
 function parseGameruleValue(output: string): string | null {
@@ -73,21 +138,52 @@ function parseGameruleValue(output: string): string | null {
     return null
   }
 
-  const setTo = /(?:currently\s+)?set to[:\s]+(.+)$/i.exec(text)
-  if (setTo?.[1]) {
-    return setTo[1].trim().replace(/\.$/, "")
-  }
-
-  const equals = /=\s*(.+)$/.exec(text)
-  if (equals?.[1]) {
-    return equals[1].trim()
+  const matches = [
+    ...text.matchAll(/(?:currently\s+)?set to[:\s]+(true|false|-?\d+)/gi)
+  ]
+  const last = matches.at(-1)?.[1]
+  if (last) {
+    return last.toLowerCase()
   }
 
   if (/^(true|false|-?\d+)$/i.test(text)) {
-    return text
+    return text.toLowerCase()
   }
 
-  return text
+  return null
+}
+
+function isFireSpreadRule(rule: GameruleDef): boolean {
+  return rule.name === "doFireTick"
+}
+
+function toPanelRuleValue(rule: GameruleDef, raw: string | null): string | null {
+  if (raw === null) {
+    return null
+  }
+
+  if (isFireSpreadRule(rule)) {
+    if (raw === "true" || raw === "false") {
+      return raw
+    }
+    if (/^-?\d+$/.test(raw)) {
+      return Number(raw) === 0 ? "false" : "true"
+    }
+    return null
+  }
+
+  if (rule.kind === "boolean") {
+    return raw === "true" || raw === "false" ? raw : null
+  }
+
+  return /^-?\d+$/.test(raw) ? raw : null
+}
+
+function toRconRuleValue(rule: GameruleDef, value: string): string {
+  if (!isFireSpreadRule(rule)) {
+    return value
+  }
+  return value === "true" ? "128" : "0"
 }
 
 function isUnknownRuleResponse(raw: string): boolean {
@@ -125,44 +221,108 @@ async function readLevelName(env: Env, instanceId: string): Promise<string> {
   return "world"
 }
 
-async function resolveLevelDat(env: Env, instanceId: string): Promise<string | null> {
+async function resolveWorldCandidates(
+  env: Env,
+  instanceId: string,
+  relativePath: string
+): Promise<string[]> {
   const levelName = await readLevelName(env, instanceId)
-  const candidates = [
-    path.join(env.DATA_ROOT, instanceId, levelName, "level.dat"),
-    path.join(env.DATA_ROOT, instanceId, "world", "level.dat")
+  return [
+    path.join(env.DATA_ROOT, instanceId, levelName, relativePath),
+    path.join(env.DATA_ROOT, instanceId, "world", relativePath)
   ]
+}
 
+async function firstExisting(candidates: string[]): Promise<string | null> {
   for (const candidate of candidates) {
     if (await fileExists(candidate)) {
       return candidate
+    }
+  }
+  return null
+}
+
+async function resolveLevelDat(env: Env, instanceId: string): Promise<string | null> {
+  return firstExisting(await resolveWorldCandidates(env, instanceId, "level.dat"))
+}
+
+async function resolveGameRulesDat(env: Env, instanceId: string): Promise<string | null> {
+  return firstExisting(
+    await resolveWorldCandidates(env, instanceId, path.join("data", "minecraft", "game_rules.dat"))
+  )
+}
+
+function readRuleFromCompound(
+  rules: Record<string, { type?: string; value?: unknown }> | undefined,
+  rule: GameruleDef
+): string | null {
+  if (!rules) {
+    return null
+  }
+
+  for (const key of ruleFileKeys(rule)) {
+    const stored = storedToPanelValue(rule.kind, rules[key])
+    const panelValue = toPanelRuleValue(
+      rule,
+      stored ?? (rules[key]?.value === undefined ? null : String(rules[key]?.value))
+    )
+    if (panelValue !== null) {
+      return panelValue
     }
   }
 
   return null
 }
 
-function readRuleFromCompound(
-  rules: Record<string, { type?: string; value?: unknown }> | undefined,
-  name: string
-): string | null {
-  if (!rules) {
+function modernRulesCompound(parsed: {
+  value?: Record<string, { type?: string; value?: unknown }>
+}): Record<string, { type?: string; value?: unknown }> | null {
+  const data = parsed.value?.data ?? parsed.value?.Data
+  if (!data || data.type !== "compound" || !data.value || typeof data.value !== "object") {
+    return null
+  }
+  return data.value as Record<string, { type?: string; value?: unknown }>
+}
+
+async function readModernGamerules(
+  env: Env,
+  instanceId: string
+): Promise<Record<string, string> | null> {
+  const gameRulesDat = await resolveGameRulesDat(env, instanceId)
+  if (!gameRulesDat) {
     return null
   }
 
-  for (const key of ruleFileKeys(name)) {
-    const entry = rules[key]
-    if (entry?.value !== undefined && entry.value !== null) {
-      return String(entry.value)
+  try {
+    const buf = await readFile(gameRulesDat)
+    const { parsed } = await nbt.parse(buf)
+    const rules = modernRulesCompound(parsed as { value?: Record<string, { type?: string; value?: unknown }> })
+    if (!rules) {
+      return {}
     }
-  }
 
-  return null
+    const values: Record<string, string> = {}
+    for (const rule of PANEL_GAMERULES) {
+      const stored = readRuleFromCompound(rules, rule)
+      if (stored !== null) {
+        values[rule.name] = stored
+      }
+    }
+    return values
+  } catch {
+    return {}
+  }
 }
 
 async function readWorldGamerules(
   env: Env,
   instanceId: string
 ): Promise<Record<string, string>> {
+  const modern = await readModernGamerules(env, instanceId)
+  if (modern) {
+    return modern
+  }
+
   const levelDat = await resolveLevelDat(env, instanceId)
   if (!levelDat) {
     return {}
@@ -175,7 +335,7 @@ async function readWorldGamerules(
     if (!data || data.type !== "compound") {
       return {}
     }
-    const gameRules = data.value.GameRules
+    const gameRules = data.value.GameRules ?? data.value.game_rules
     if (!gameRules || gameRules.type !== "compound") {
       return {}
     }
@@ -184,7 +344,7 @@ async function readWorldGamerules(
     for (const rule of PANEL_GAMERULES) {
       const stored = readRuleFromCompound(
         gameRules.value as Record<string, { type?: string; value?: unknown }>,
-        rule.name
+        rule
       )
       if (stored !== null) {
         values[rule.name] = stored
@@ -196,12 +356,45 @@ async function readWorldGamerules(
   }
 }
 
+async function writeModernGamerule(
+  gameRulesDat: string,
+  rule: GameruleDef,
+  value: string
+): Promise<void> {
+  if (!rule.modernName) {
+    throw validation("Esta gamerule no se puede guardar en el formato actual del mundo.")
+  }
+
+  const buf = await readFile(gameRulesDat)
+  const { parsed, type } = await nbt.parse(buf)
+  const rules = modernRulesCompound(parsed as { value?: Record<string, { type?: string; value?: unknown }> })
+  if (!rules) {
+    throw validation("game_rules.dat no tiene datos de reglas")
+  }
+
+  const existingKey =
+    ruleFileKeys(rule).find((key) => key in rules) ?? `minecraft:${rule.modernName}`
+  rules[existingKey] = isFireSpreadRule(rule)
+    ? { type: "int", value: value === "true" ? 128 : 0 }
+    : panelToModernNbt(rule.kind, value)
+
+  const uncompressed = nbt.writeUncompressed(parsed, type)
+  await writeFile(gameRulesDat, gzipSync(uncompressed))
+  await ensureMcWritable(gameRulesDat)
+}
+
 async function writeWorldGamerule(
   env: Env,
   instanceId: string,
-  name: string,
+  rule: GameruleDef,
   value: string
 ): Promise<void> {
+  const gameRulesDat = await resolveGameRulesDat(env, instanceId)
+  if (gameRulesDat && rule.modernName) {
+    await writeModernGamerule(gameRulesDat, rule, value)
+    return
+  }
+
   const levelDat = await resolveLevelDat(env, instanceId)
   if (!levelDat) {
     throw validation(
@@ -216,17 +409,21 @@ async function writeWorldGamerule(
     throw validation("level.dat no tiene datos de mundo")
   }
 
-  let gameRules = data.value.GameRules
+  const rulesTag = data.value.GameRules ?? data.value.game_rules
+  let gameRules = rulesTag
   if (!gameRules || gameRules.type !== "compound") {
     gameRules = { type: "compound", value: {} }
     data.value.GameRules = gameRules
   }
 
   const existingKey =
-    ruleFileKeys(name).find((key) => gameRules && gameRules.type === "compound" && key in gameRules.value) ??
-    name
+    ruleFileKeys(rule).find((key) => gameRules && gameRules.type === "compound" && key in gameRules.value) ??
+    rule.name
 
-  gameRules.value[existingKey] = { type: "string", value }
+  const modernTyped = data.value.game_rules === gameRules
+  gameRules.value[existingKey] = modernTyped
+    ? panelToModernNbt(rule.kind, value)
+    : { type: "string", value }
 
   const uncompressed = nbt.writeUncompressed(parsed, type)
   await writeFile(levelDat, gzipSync(uncompressed))
@@ -251,16 +448,15 @@ function toRuleItems(values: Record<string, string>) {
 async function queryRconRule(
   docker: DockerService,
   row: InstanceRow,
-  name: string
+  rule: GameruleDef
 ): Promise<string | null> {
-  const attempts = [name, camelToSnake(name), `minecraft:${camelToSnake(name)}`]
-  for (const attempt of attempts) {
+  for (const attempt of rconNames(rule)) {
     try {
       const raw = await docker.execRcon(row, `gamerule ${attempt}`)
       if (isUnknownRuleResponse(raw)) {
         continue
       }
-      const value = parseGameruleValue(raw)
+      const value = toPanelRuleValue(rule, parseGameruleValue(raw))
       if (value !== null) {
         return value
       }
@@ -274,19 +470,21 @@ async function queryRconRule(
 async function setRconRule(
   docker: DockerService,
   row: InstanceRow,
-  name: string,
+  rule: GameruleDef,
   value: string
 ): Promise<string> {
-  const attempts = [name, camelToSnake(name), `minecraft:${camelToSnake(name)}`]
-  let lastRaw = ""
-  for (const attempt of attempts) {
-    const raw = await docker.execRcon(row, `gamerule ${attempt} ${value}`)
-    lastRaw = raw
-    if (!isUnknownRuleResponse(raw)) {
-      return parseGameruleValue(raw) ?? value
+  const rconValue = toRconRuleValue(rule, value)
+  for (const attempt of rconNames(rule)) {
+    const raw = await docker.execRcon(row, `gamerule ${attempt} ${rconValue}`)
+    if (isUnknownRuleResponse(raw)) {
+      continue
+    }
+    const parsed = toPanelRuleValue(rule, parseGameruleValue(raw) ?? rconValue)
+    if (parsed !== null) {
+      return parsed
     }
   }
-  return parseGameruleValue(lastRaw) ?? value
+  throw validation("No se pudo aplicar la gamerule")
 }
 
 /** List panel gamerules from RCON when running, otherwise from world data. */
@@ -323,14 +521,14 @@ export async function listGamerules(
   const values = { ...worldValues }
   const skipped: Array<{ name: string; error: string }> = []
   const names = PANEL_GAMERULES.map((rule) => rule.name)
-  const concurrency = 6
+  const concurrency = 1
 
   for (let i = 0; i < names.length; i += concurrency) {
     const batch = names.slice(i, i + concurrency)
     const results = await Promise.all(
       batch.map(async (name) => ({
         name,
-        value: await queryRconRule(docker, existing, name)
+        value: await queryRconRule(docker, existing, RULE_BY_NAME.get(name)!)
       }))
     )
 
@@ -401,7 +599,7 @@ export async function setGamerule(
 
   if (live.status === "running") {
     try {
-      const parsed = await setRconRule(docker, row, name, normalized)
+      const parsed = await setRconRule(docker, row, def, normalized)
       return {
         name,
         value: parsed,
@@ -415,7 +613,7 @@ export async function setGamerule(
     }
   }
 
-  await writeWorldGamerule(env, instanceId, name, normalized)
+  await writeWorldGamerule(env, instanceId, def, normalized)
   return {
     name,
     value: normalized,

@@ -47,6 +47,18 @@ const resolvedVersionCache = new Map<
 >()
 const RESOLVED_VERSION_TTL_MS = 5 * 60 * 1000
 
+/** itzg rcon-cli mixes replies when several commands run at once. */
+let rconTail: Promise<void> = Promise.resolve()
+
+function withRconLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = rconTail.then(task, task)
+  rconTail = run.then(
+    () => undefined,
+    () => undefined
+  )
+  return run
+}
+
 /** Docker-safe slug from world/server display name. */
 function slugifyWorldName(raw: string): string {
   const slug = raw
@@ -152,6 +164,7 @@ export interface DockerService {
     memoryLimitBytes: number | null
     memoryPercent: number | null
     resolvedVersion: string | null
+    startedAt: string | null
   }>
 }
 
@@ -162,6 +175,18 @@ export interface ContainerStatsDto {
   memoryLimitBytes: number | null
   memoryPercent: number | null
   resolvedVersion: string | null
+  startedAt: string | null
+}
+
+function readStartedAt(value: string | undefined): string | null {
+  if (!value || value.startsWith("0001-01-01")) {
+    return null
+  }
+  const started = Date.parse(value)
+  if (!Number.isFinite(started)) {
+    return null
+  }
+  return new Date(started).toISOString()
 }
 
 function parseResolvedVersion(lines: string[]): string | null {
@@ -626,38 +651,39 @@ export function createDockerService(env: Env): DockerService {
     return { lines, source: "docker" }
   }
 
-  const execRcon: DockerService["execRcon"] = async (instance, command) => {
-    const docker = await ensureAvailable()
-    const container = await findContainer(docker, instance)
-    if (!container) {
-      throw dockerUnavailable("Container not found for RCON")
-    }
+  const execRcon: DockerService["execRcon"] = (instance, command) =>
+    withRconLock(async () => {
+      const docker = await ensureAvailable()
+      const container = await findContainer(docker, instance)
+      if (!container) {
+        throw dockerUnavailable("Container not found for RCON")
+      }
 
-    const info = await container.inspect()
-    if (!info.State.Running) {
-      throw conflict("Instance is not running")
-    }
+      const info = await container.inspect()
+      if (!info.State.Running) {
+        throw conflict("Instance is not running")
+      }
 
-    const exec = await container.exec({
-      Cmd: ["rcon-cli", ...command.split(" ").filter(Boolean)],
-      AttachStdout: true,
-      AttachStderr: true
+      const exec = await container.exec({
+        Cmd: ["rcon-cli", ...command.split(" ").filter(Boolean)],
+        AttachStdout: true,
+        AttachStderr: true
+      })
+
+      const stream = await exec.start({ hijack: true, stdin: false })
+      const chunks: Buffer[] = []
+
+      await new Promise<void>((resolve, reject) => {
+        stream.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)))
+        stream.on("error", reject)
+        stream.on("end", () => resolve())
+      })
+
+      return Buffer.concat(chunks)
+        .toString("utf8")
+        .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "")
+        .trim()
     })
-
-    const stream = await exec.start({ hijack: true, stdin: false })
-    const chunks: Buffer[] = []
-
-    await new Promise<void>((resolve, reject) => {
-      stream.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)))
-      stream.on("error", reject)
-      stream.on("end", () => resolve())
-    })
-
-    return Buffer.concat(chunks)
-      .toString("utf8")
-      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "")
-      .trim()
-  }
 
   const getStats: DockerService["getStats"] = async (instance) => {
     const empty: ContainerStatsDto = {
@@ -666,7 +692,8 @@ export function createDockerService(env: Env): DockerService {
       memoryUsedBytes: null,
       memoryLimitBytes: null,
       memoryPercent: null,
-      resolvedVersion: null
+      resolvedVersion: null,
+      startedAt: null
     }
 
     try {
@@ -712,7 +739,8 @@ export function createDockerService(env: Env): DockerService {
         memoryUsedBytes: used || usage || null,
         memoryLimitBytes: limit || null,
         memoryPercent,
-        resolvedVersion
+        resolvedVersion,
+        startedAt: readStartedAt(info.State.StartedAt)
       }
     } catch (error) {
       if (error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE") {

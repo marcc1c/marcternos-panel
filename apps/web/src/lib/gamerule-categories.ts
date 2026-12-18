@@ -24,6 +24,7 @@ export const GAMERULE_CATEGORIES: GameruleCategoryDef[] = [
     titleKey: "gamerules.catCombat",
     accentClass: "text-red-400",
     rules: [
+      "pvp",
       "naturalRegeneration",
       "forgiveDeadPlayers",
       "universalAnger",

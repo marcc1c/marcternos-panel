@@ -26,7 +26,7 @@ const sora = Sora({
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale()
   return {
-    title: "marcternos",
+    title: "MARCternos",
     description: catalogs[locale].meta.description,
     icons: {
       icon: [

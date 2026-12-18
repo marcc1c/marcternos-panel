@@ -35,7 +35,7 @@ interface NavItem {
 
 export function InstanceShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const { me, signOut, isLoading, authDisabled } = useAuth()
+  const { me, signOut, isLoading } = useAuth()
   const { t } = useI18n()
   const {
     instanceId,
@@ -118,8 +118,32 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-1 flex-col lg:flex-row">
       <aside className="flex w-full shrink-0 flex-col border-b border-border bg-background lg:sticky lg:top-0 lg:h-screen lg:w-[250px] lg:border-b-0 lg:border-r">
-        <div className="p-5 sm:p-6">
-          <BrandLogo size="md" priority />
+        <div
+          className="flex flex-wrap items-center gap-2 px-4 pt-4 sm:px-5"
+          aria-label={t("instance.panelChromeAria")}
+        >
+          {me ? (
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+              <div className="min-w-0 text-xs">
+                <p className="truncate font-medium text-foreground">{me.user.name}</p>
+                <p className="truncate text-muted">{me.user.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-muted transition hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                aria-label={t("shell.signOutAria")}
+                tabIndex={0}
+              >
+                <LogOut className="size-3.5" aria-hidden />
+                {t("shell.signOut")}
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="px-3 py-4">
+          <BrandLogo size="xl" priority />
         </div>
 
         <nav
@@ -148,24 +172,6 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
             })}
           </div>
         </nav>
-
-        <div
-          className="mt-auto flex flex-wrap items-center gap-2 border-t border-border px-4 py-3"
-          aria-label={t("instance.panelChromeAria")}
-        >
-          {me && !authDisabled ? (
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="inline-flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-muted transition hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-              aria-label={t("shell.signOutAria")}
-              tabIndex={0}
-            >
-              <LogOut className="size-3.5" aria-hidden />
-              {t("shell.signOut")}
-            </button>
-          ) : null}
-        </div>
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">

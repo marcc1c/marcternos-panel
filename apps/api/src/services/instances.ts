@@ -294,6 +294,27 @@ export async function listInstances(
   return result
 }
 
+/** Reject duplicate instance names so two worlds cannot share the same label. */
+async function assertInstanceNameAvailable(
+  db: Db,
+  name: string,
+  excludeId?: string
+): Promise<void> {
+  const wanted = name.trim().toLowerCase()
+  const rows = await db
+    .select({ id: instances.id, name: instances.name })
+    .from(instances)
+
+  const other = rows.find(
+    (row) => row.id !== excludeId && row.name.trim().toLowerCase() === wanted
+  )
+  if (!other) {
+    return
+  }
+
+  throw conflict(`Ya existe un mundo llamado «${other.name}». Elige otro nombre.`)
+}
+
 /** Reject host ports already claimed by another instance (clearer than Docker bind errors). */
 async function assertMcPortAvailable(
   db: Db,
@@ -342,6 +363,8 @@ export async function createInstance(
   if (!name) {
     throw validation("Name is required")
   }
+
+  await assertInstanceNameAvailable(db, name)
 
   if (!SOFTWARE.has(software)) {
     throw validation(`Unsupported software: ${software}`)
@@ -431,6 +454,8 @@ export interface InstanceStatsDto {
   mspt: number | null
   /** Join address host (LAN IP), never the panel DNS name. */
   connectHost: string
+  /** ISO timestamp of the current container start, or null when stopped. */
+  startedAt: string | null
 }
 
 async function readInstalledMcVersion(dir: string): Promise<string | null> {
@@ -598,7 +623,8 @@ export async function getInstanceStats(
       worldSizeBytes != null ? formatSizeShort(worldSizeBytes) : "—",
     tps,
     mspt,
-    connectHost: env.MC_CONNECT_HOST.trim()
+    connectHost: env.MC_CONNECT_HOST.trim(),
+    startedAt: stats.startedAt
   }
 }
 
@@ -621,6 +647,7 @@ export async function updateInstance(
     if (!name) {
       throw validation("Name is required")
     }
+    await assertInstanceNameAvailable(db, name, id)
     patch.name = name
   }
 

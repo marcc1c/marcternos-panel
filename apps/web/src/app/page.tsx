@@ -159,7 +159,7 @@ export default function ServersPage() {
   }
 
   return (
-    <AppShell title={t("servers.title")} description={t("servers.description")}>
+    <AppShell title={t("servers.title")}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted">

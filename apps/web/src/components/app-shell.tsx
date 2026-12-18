@@ -18,7 +18,7 @@ interface AppShellProps {
 
 export function AppShell({ children, title, description }: AppShellProps) {
   const pathname = usePathname()
-  const { me, signOut, isLoading, authDisabled } = useAuth()
+  const { me, signOut, isLoading } = useAuth()
   const { t } = useI18n()
   const showUsers = canViewUsers(me)
   const showAudit = canViewAudit(me)
@@ -54,35 +54,26 @@ export function AppShell({ children, title, description }: AppShellProps) {
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-30 border-b border-border/50 bg-background/75 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <BrandLogo size="md" priority />
-              <p className="text-sm text-muted">{t("shell.tagline")}</p>
+          {me ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-sm">
+                <p className="font-medium text-foreground">{me.user.name}</p>
+                <p className="text-muted">{me.user.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface/80 px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                aria-label={t("shell.signOutAria")}
+                tabIndex={0}
+              >
+                <LogOut className="size-4" aria-hidden />
+                {t("shell.signOut")}
+              </button>
             </div>
+          ) : null}
 
-            <div className="flex flex-wrap items-center gap-3">
-              {me ? (
-                <div className="flex items-center gap-3">
-                  <div className="text-right text-sm">
-                    <p className="font-medium text-foreground">{me.user.name}</p>
-                    <p className="text-muted">{me.user.email}</p>
-                  </div>
-                  {authDisabled ? null : (
-                    <button
-                      type="button"
-                      onClick={() => void signOut()}
-                      className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface/80 px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                      aria-label={t("shell.signOutAria")}
-                      tabIndex={0}
-                    >
-                      <LogOut className="size-4" aria-hidden />
-                      {t("shell.signOut")}
-                    </button>
-                  )}
-                </div>
-              ) : null}
-            </div>
-          </div>
+          <BrandLogo size="lg" priority />
 
           <nav className="flex flex-wrap gap-2" aria-label={t("shell.navAria")}>
             {navItems.map((item) => {
