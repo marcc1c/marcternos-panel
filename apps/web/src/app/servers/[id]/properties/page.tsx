@@ -273,7 +273,6 @@ export default function InstancePropertiesPage() {
 
   const renderField = (field: PropertyFieldDef) => {
     const value = getFieldValue(field)
-    const friendly = t(field.labelKey)
     const id = `prop-${field.key}`
     const info = (
       <PropertyInfo name={field.key} text={t(field.infoKey)} />
@@ -292,7 +291,6 @@ export default function InstancePropertiesPage() {
               </label>
               {info}
             </div>
-            <p className="text-xs text-muted">{friendly}</p>
           </div>
           <input
             id={id}
@@ -322,7 +320,6 @@ export default function InstancePropertiesPage() {
               </label>
               {info}
             </div>
-            <p className="text-xs text-muted">{friendly}</p>
           </div>
           <Select
             id={id}
@@ -353,7 +350,6 @@ export default function InstancePropertiesPage() {
             </label>
             {info}
           </div>
-          <p className="text-xs text-muted">{friendly}</p>
         </div>
         <Input
           id={id}
@@ -400,7 +396,6 @@ export default function InstancePropertiesPage() {
             </label>
             <PropertyInfo name="motd" text={t("properties.infoMotd")} />
           </div>
-          <p className="mb-2 text-xs text-muted">{t("properties.motd")}</p>
           <Input
             id="prop-motd"
             value={properties.motd ?? ""}
