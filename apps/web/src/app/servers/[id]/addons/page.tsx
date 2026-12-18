@@ -1,26 +1,16 @@
 "use client"
 
-import { InstanceAddonsPanel } from "@/components/instance-addons-panel"
+import { useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { useInstance } from "@/components/instance-provider"
-import { useI18n } from "@/i18n/locale-provider"
 
 export default function InstanceAddonsPage() {
-  const { t } = useI18n()
-  const { instanceId, canSeeFiles, canEditFiles, setError } = useInstance()
+  const router = useRouter()
+  const { instanceId } = useInstance()
 
-  if (!canSeeFiles) {
-    return (
-      <p className="glass-card rounded-2xl px-4 py-6 text-muted">
-        {t("instance.noEditPermission")}
-      </p>
-    )
-  }
+  useEffect(() => {
+    router.replace(`/servers/${instanceId}/files`)
+  }, [instanceId, router])
 
-  return (
-    <InstanceAddonsPanel
-      instanceId={instanceId}
-      canManage={canEditFiles}
-      onError={setError}
-    />
-  )
+  return null
 }

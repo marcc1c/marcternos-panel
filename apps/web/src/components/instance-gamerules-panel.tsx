@@ -1,12 +1,15 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { Input } from "@/components/ui/field"
 import { useI18n } from "@/i18n/locale-provider"
 import { apiFetch } from "@/lib/api"
+import { GAMERULE_CATEGORIES } from "@/lib/gamerule-categories"
 
 interface GameruleItem {
   name: string
   value: string
+  kind?: "boolean" | "number"
 }
 
 interface GamerulesResponse {
@@ -20,17 +23,15 @@ interface InstanceGamerulesPanelProps {
   onError: (message: string | null) => void
 }
 
-const RULE_LABEL: Record<string, "gamerules.keepInventory" | "gamerules.doImmediateRespawn" | "gamerules.mobGriefing" | "gamerules.doMobSpawning" | "gamerules.doDaylightCycle" | "gamerules.doWeatherCycle" | "gamerules.doFireTick" | "gamerules.naturalRegeneration" | "gamerules.showDeathMessages" | "gamerules.announceAdvancements"> = {
-  keepInventory: "gamerules.keepInventory",
-  doImmediateRespawn: "gamerules.doImmediateRespawn",
-  mobGriefing: "gamerules.mobGriefing",
-  doMobSpawning: "gamerules.doMobSpawning",
-  doDaylightCycle: "gamerules.doDaylightCycle",
-  doWeatherCycle: "gamerules.doWeatherCycle",
-  doFireTick: "gamerules.doFireTick",
-  naturalRegeneration: "gamerules.naturalRegeneration",
-  showDeathMessages: "gamerules.showDeathMessages",
-  announceAdvancements: "gamerules.announceAdvancements"
+function isBooleanRule(rule: GameruleItem): boolean {
+  if (rule.kind === "boolean") {
+    return true
+  }
+  if (rule.kind === "number") {
+    return false
+  }
+  const value = rule.value.trim().toLowerCase()
+  return value === "true" || value === "false" || value === ""
 }
 
 export function InstanceGamerulesPanel({
@@ -40,6 +41,7 @@ export function InstanceGamerulesPanel({
 }: InstanceGamerulesPanelProps) {
   const { t } = useI18n()
   const [rules, setRules] = useState<GameruleItem[]>([])
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [offline, setOffline] = useState(false)
   const [busyName, setBusyName] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -51,7 +53,11 @@ export function InstanceGamerulesPanel({
       const data = await apiFetch<GamerulesResponse>(
         `/api/instances/${instanceId}/gamerules`
       )
-      setRules(data.rules ?? [])
+      const nextRules = data.rules ?? []
+      setRules(nextRules)
+      setDrafts(
+        Object.fromEntries(nextRules.map((rule) => [rule.name, rule.value]))
+      )
       setOffline(Boolean(data.offline))
     } catch (err) {
       onError(err instanceof Error ? err.message : t("gamerules.loadError"))
@@ -64,32 +70,38 @@ export function InstanceGamerulesPanel({
     void load()
   }, [load])
 
-  const handleToggle = async (name: string, enabled: boolean) => {
-    if (!canEdit || offline) {
+  const saveRule = async (name: string, value: string) => {
+    if (!canEdit) {
       return
     }
     setBusyName(name)
     onError(null)
-    const next = enabled ? "true" : "false"
     setRules((current) =>
-      current.map((rule) => (rule.name === name ? { ...rule, value: next } : rule))
+      current.map((rule) => (rule.name === name ? { ...rule, value } : rule))
     )
     try {
       const result = await apiFetch<{ name: string; value: string }>(
         `/api/instances/${instanceId}/gamerules/${encodeURIComponent(name)}`,
-        { method: "PUT", body: { value: next } }
+        { method: "PUT", body: { value } }
       )
       setRules((current) =>
         current.map((rule) =>
           rule.name === name ? { ...rule, value: result.value } : rule
         )
       )
+      setDrafts((current) => ({ ...current, [name]: result.value }))
     } catch (err) {
       onError(err instanceof Error ? err.message : t("gamerules.saveError"))
       await load()
     } finally {
       setBusyName(null)
     }
+  }
+
+  const ruleLabel = (name: string) => {
+    const key = `gamerules.${name}`
+    const label = t(key)
+    return label === key ? name : label
   }
 
   if (loading) {
@@ -100,34 +112,84 @@ export function InstanceGamerulesPanel({
     )
   }
 
+  const byName = new Map(rules.map((rule) => [rule.name, rule]))
+
   return (
-    <section className="space-y-3" aria-label={t("gamerules.aria")}>
+    <section className="space-y-5" aria-label={t("gamerules.aria")}>
       <p className="text-sm text-muted">
         {offline ? t("gamerules.offline") : t("gamerules.help")}
       </p>
-      <div className="grid gap-2">
-        {rules.map((rule) => {
-          const labelKey = RULE_LABEL[rule.name]
-          const on = rule.value.toLowerCase() === "true"
-          return (
-            <label
-              key={rule.name}
-              className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-surface-muted/30 px-4 py-3"
-            >
-              <span className="text-sm font-medium text-foreground">
-                {labelKey ? t(labelKey) : rule.name}
-              </span>
-              <input
-                type="checkbox"
-                className="size-4 shrink-0 accent-[var(--accent)]"
-                checked={on}
-                disabled={!canEdit || offline || busyName === rule.name}
-                onChange={(event) => void handleToggle(rule.name, event.target.checked)}
-              />
-            </label>
-          )
-        })}
-      </div>
+
+      {GAMERULE_CATEGORIES.map((category) => (
+        <article key={category.id} className="glass-card overflow-hidden rounded-2xl">
+          <header className="border-b border-border bg-surface-muted/40 px-5 py-3">
+            <h2 className={`text-sm font-bold tracking-wide uppercase ${category.accentClass}`}>
+              {t(category.titleKey)}
+            </h2>
+          </header>
+          <div className="grid gap-2 p-4 sm:grid-cols-2">
+            {category.rules.map((name) => {
+              const rule = byName.get(name)
+              if (!rule) {
+                return null
+              }
+              const booleanRule = isBooleanRule(rule)
+              const on = rule.value.toLowerCase() === "true"
+              return (
+                <div
+                  key={rule.name}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-muted/30 px-3 py-2.5"
+                >
+                  <span className="min-w-0 text-sm font-medium text-foreground">
+                    {ruleLabel(rule.name)}
+                  </span>
+                  {booleanRule ? (
+                    <input
+                      type="checkbox"
+                      className="size-4 shrink-0 accent-[var(--accent)]"
+                      checked={on}
+                      disabled={!canEdit || busyName === rule.name}
+                      aria-label={ruleLabel(rule.name)}
+                      onChange={(event) =>
+                        void saveRule(
+                          rule.name,
+                          event.target.checked ? "true" : "false"
+                        )
+                      }
+                    />
+                  ) : (
+                    <Input
+                      type="number"
+                      className="w-24"
+                      value={drafts[rule.name] ?? rule.value}
+                      disabled={!canEdit || busyName === rule.name}
+                      aria-label={t("gamerules.valueAria", { name: rule.name })}
+                      onChange={(event) =>
+                        setDrafts((current) => ({
+                          ...current,
+                          [rule.name]: event.target.value
+                        }))
+                      }
+                      onBlur={() => {
+                        const next = (drafts[rule.name] ?? rule.value).trim()
+                        if (next && next !== rule.value) {
+                          void saveRule(rule.name, next)
+                        }
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter") {
+                          return
+                        }
+                        event.currentTarget.blur()
+                      }}
+                    />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </article>
+      ))}
     </section>
   )
 }

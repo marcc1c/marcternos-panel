@@ -10,6 +10,7 @@ export interface PropertyFieldDef {
   type: PropertyFieldType
   labelKey: string
   hintKey?: string
+  infoKey: string
   min?: number
   max?: number
   options?: PropertyFieldOption[]
@@ -31,6 +32,7 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
         key: "max-players",
         type: "number",
         labelKey: "properties.maxPlayers",
+        infoKey: "properties.infoMaxPlayers",
         min: 1,
         max: 1000
       },
@@ -38,6 +40,7 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
         key: "view-distance",
         type: "number",
         labelKey: "properties.viewDistance",
+        infoKey: "properties.infoViewDistance",
         min: 2,
         max: 32
       },
@@ -45,6 +48,7 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
         key: "simulation-distance",
         type: "number",
         labelKey: "properties.simulationDistance",
+        infoKey: "properties.infoSimulationDistance",
         min: 2,
         max: 32
       },
@@ -52,6 +56,7 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
         key: "difficulty",
         type: "select",
         labelKey: "properties.difficulty",
+        infoKey: "properties.infoDifficulty",
         options: [
           { value: "peaceful", labelKey: "properties.difficultyPeaceful" },
           { value: "easy", labelKey: "properties.difficultyEasy" },
@@ -59,11 +64,17 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
           { value: "hard", labelKey: "properties.difficultyHard" }
         ]
       },
-      { key: "pvp", type: "boolean", labelKey: "properties.pvp" },
+      {
+        key: "pvp",
+        type: "boolean",
+        labelKey: "properties.pvp",
+        infoKey: "properties.infoPvp"
+      },
       {
         key: "gamemode",
         type: "select",
         labelKey: "properties.gamemode",
+        infoKey: "properties.infoGamemode",
         options: [
           { value: "survival", labelKey: "properties.gamemodeSurvival" },
           { value: "creative", labelKey: "properties.gamemodeCreative" },
@@ -74,9 +85,15 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
       {
         key: "force-gamemode",
         type: "boolean",
-        labelKey: "properties.forceGamemode"
+        labelKey: "properties.forceGamemode",
+        infoKey: "properties.infoForceGamemode"
       },
-      { key: "hardcore", type: "boolean", labelKey: "properties.hardcore" }
+      {
+        key: "hardcore",
+        type: "boolean",
+        labelKey: "properties.hardcore",
+        infoKey: "properties.infoHardcore"
+      }
     ]
   },
   {
@@ -86,18 +103,21 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
       {
         key: "level-name",
         type: "text",
-        labelKey: "properties.levelName"
+        labelKey: "properties.levelName",
+        infoKey: "properties.infoLevelName"
       },
       {
         key: "level-seed",
         type: "text",
         labelKey: "properties.levelSeed",
-        hintKey: "properties.levelSeedHint"
+        hintKey: "properties.levelSeedHint",
+        infoKey: "properties.infoLevelSeed"
       },
       {
         key: "level-type",
         type: "select",
         labelKey: "properties.levelType",
+        infoKey: "properties.infoLevelType",
         options: [
           { value: "default", labelKey: "properties.levelTypeDefault" },
           { value: "flat", labelKey: "properties.levelTypeFlat" },
@@ -111,39 +131,46 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
       {
         key: "generate-structures",
         type: "boolean",
-        labelKey: "properties.generateStructures"
+        labelKey: "properties.generateStructures",
+        infoKey: "properties.infoGenerateStructures"
       },
       {
         key: "max-world-size",
         type: "number",
         labelKey: "properties.maxWorldSize",
+        infoKey: "properties.infoMaxWorldSize",
         min: 1
       },
       {
         key: "spawn-protection",
         type: "number",
         labelKey: "properties.spawnProtection",
+        infoKey: "properties.infoSpawnProtection",
         min: 0
       },
       {
         key: "spawn-monsters",
         type: "boolean",
-        labelKey: "properties.spawnMonsters"
+        labelKey: "properties.spawnMonsters",
+        infoKey: "properties.infoSpawnMonsters"
       },
       {
         key: "spawn-npcs",
         type: "boolean",
-        labelKey: "properties.spawnNpcs"
+        labelKey: "properties.spawnNpcs",
+        infoKey: "properties.infoSpawnNpcs"
       },
       {
         key: "spawn-animals",
         type: "boolean",
-        labelKey: "properties.spawnAnimals"
+        labelKey: "properties.spawnAnimals",
+        infoKey: "properties.infoSpawnAnimals"
       },
       {
         key: "allow-nether",
         type: "boolean",
-        labelKey: "properties.allowNether"
+        labelKey: "properties.allowNether",
+        infoKey: "properties.infoAllowNether"
       }
     ]
   },
@@ -151,12 +178,18 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
     id: "network",
     titleKey: "properties.sectionNetwork",
     fields: [
-      { key: "motd", type: "text", labelKey: "properties.motd" },
+      {
+        key: "motd",
+        type: "text",
+        labelKey: "properties.motd",
+        infoKey: "properties.infoMotd"
+      },
       {
         key: "server-port",
         type: "number",
         labelKey: "properties.serverPort",
         hintKey: "properties.serverPortHint",
+        infoKey: "properties.infoServerPort",
         min: 1,
         max: 65535
       },
@@ -165,38 +198,45 @@ export const PROPERTY_SECTIONS: PropertySectionDef[] = [
         key: "white-list",
         type: "boolean",
         labelKey: "properties.whitelist",
-        hintKey: "properties.whitelistHint"
+        hintKey: "properties.whitelistHint",
+        infoKey: "properties.infoWhitelist"
       },
       {
         key: "enforce-whitelist",
         type: "boolean",
         labelKey: "properties.enforceWhitelist",
-        hintKey: "properties.enforceWhitelistHint"
+        hintKey: "properties.enforceWhitelistHint",
+        infoKey: "properties.infoEnforceWhitelist"
       },
       {
         key: "online-mode",
         type: "boolean",
-        labelKey: "properties.onlineMode"
+        labelKey: "properties.onlineMode",
+        infoKey: "properties.infoOnlineMode"
       },
       {
         key: "enforce-secure-profile",
         type: "boolean",
-        labelKey: "properties.enforceSecureProfile"
+        labelKey: "properties.enforceSecureProfile",
+        infoKey: "properties.infoEnforceSecureProfile"
       },
       {
         key: "enable-command-block",
         type: "boolean",
-        labelKey: "properties.enableCommandBlock"
+        labelKey: "properties.enableCommandBlock",
+        infoKey: "properties.infoEnableCommandBlock"
       },
       {
         key: "allow-flight",
         type: "boolean",
-        labelKey: "properties.allowFlight"
+        labelKey: "properties.allowFlight",
+        infoKey: "properties.infoAllowFlight"
       },
       {
         key: "max-tick-time",
         type: "number",
-        labelKey: "properties.maxTickTime"
+        labelKey: "properties.maxTickTime",
+        infoKey: "properties.infoMaxTickTime"
       }
     ]
   }

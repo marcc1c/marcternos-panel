@@ -35,3 +35,22 @@ export function tpsBarPercent(tps: number | null | undefined): number {
   }
   return Math.min(100, Math.max(0, (Number(tps) / 20) * 100))
 }
+
+/** MSPT bar scale: 0–75 ms. From 50 ms the tick is considered bad. */
+export const MSPT_BAR_MAX = 75
+export const MSPT_BAD_AT = 50
+
+export function msptBarPercent(mspt: number | null | undefined): number {
+  if (mspt == null) {
+    return 0
+  }
+  const value = Number(mspt)
+  if (!Number.isFinite(value)) {
+    return 0
+  }
+  return Math.min(100, Math.max(0, (value / MSPT_BAR_MAX) * 100))
+}
+
+export function msptBadMarkPercent(): number {
+  return (MSPT_BAD_AT / MSPT_BAR_MAX) * 100
+}

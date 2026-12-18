@@ -217,7 +217,7 @@ export function registerOpsRoutes(
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.INSTANCE_VIEW, id)
-    return listGamerules(deps.db, deps.docker, id)
+    return listGamerules(deps.db, deps.env, deps.docker, id)
   })
 
   app.put("/api/instances/:id/gamerules/:name", async (request) => {
@@ -227,6 +227,7 @@ export function registerOpsRoutes(
     const body = bodyObject(request)
     const result = await setGamerule(
       deps.db,
+      deps.env,
       deps.docker,
       id,
       decodeURIComponent(name),

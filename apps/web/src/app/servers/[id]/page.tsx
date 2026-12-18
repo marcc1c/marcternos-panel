@@ -27,6 +27,8 @@ import { apiFetch } from "@/lib/api"
 import {
   formatTpsDisplay,
   getMsptColor,
+  msptBadMarkPercent,
+  msptBarPercent,
   tpsBarPercent
 } from "@/lib/tick-colors"
 import {
@@ -167,6 +169,8 @@ export default function InstanceDashboardPage() {
     liveMspt != null ? `${liveMspt.toFixed(1)} ms` : t("common.emDash")
   const msptColor = getMsptColor(liveMspt)
   const tpsPct = tpsBarPercent(liveTps)
+  const msptPct = msptBarPercent(liveMspt)
+  const msptMarkPct = msptBadMarkPercent()
   const visibleLogs = clearedView ? [] : logs
   const consoleText =
     visibleLogs.length > 0 ? visibleLogs.join("\n") : t("instance.noLogs")
@@ -418,12 +422,25 @@ export default function InstanceDashboardPage() {
               </div>
               <p
                 className={`font-[family-name:var(--font-display)] text-xl font-bold ${
-                  liveMspt == null ? "text-muted" : ""
+                  liveMspt != null ? "text-foreground" : "text-muted"
                 }`}
-                style={liveMspt != null ? { color: msptColor } : undefined}
               >
                 {msptLabel}
               </p>
+            </div>
+            <div className="relative mt-3 h-1 overflow-visible rounded-full bg-surface-muted">
+              <div
+                className="h-full max-w-full rounded-full transition-[width,background-color]"
+                style={{
+                  width: `${msptPct}%`,
+                  backgroundColor: msptColor
+                }}
+              />
+              <span
+                className="absolute top-1/2 h-2.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-500"
+                style={{ left: `${msptMarkPct}%` }}
+                aria-hidden
+              />
             </div>
           </article>
 

@@ -8,7 +8,6 @@ import {
   Gauge,
   LogOut,
   Play,
-  Puzzle,
   RotateCw,
   ScrollText,
   Settings2,
@@ -94,12 +93,6 @@ export function InstanceShell({ children }: { children: React.ReactNode }) {
       label: t("instance.tabGamerules"),
       icon: ScrollText,
       visible: true
-    },
-    {
-      href: `${base}/addons`,
-      label: t("instance.tabAddons"),
-      icon: Puzzle,
-      visible: canSeeFiles
     },
     {
       href: `${base}/settings`,

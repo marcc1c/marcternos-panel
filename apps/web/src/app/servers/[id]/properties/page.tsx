@@ -1,7 +1,7 @@
 "use client"
 
 import { FormEvent, useEffect, useMemo, useState } from "react"
-import { Code2, Globe2, Mountain, Save, Swords } from "lucide-react"
+import { Code2, Globe2, Info, Mountain, Save, Swords } from "lucide-react"
 import { useInstance } from "@/components/instance-provider"
 import { Button } from "@/components/ui/button"
 import { Input, Select } from "@/components/ui/field"
@@ -20,6 +20,39 @@ const SECTION_ICONS: Record<string, typeof Swords> = {
   gameplay: Swords,
   world: Mountain,
   network: Globe2
+}
+
+function PropertyInfo({ name, text }: { name: string; text: string }) {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const isVisible = open || hovered
+
+  return (
+    <span className="relative inline-flex shrink-0">
+      <button
+        type="button"
+        className="inline-flex size-5 items-center justify-center rounded-full text-muted transition hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        aria-label={t("properties.infoAria", { name })}
+        aria-expanded={isVisible}
+        tabIndex={0}
+        onClick={() => setOpen((value) => !value)}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onBlur={() => setOpen(false)}
+      >
+        <Info className="size-3.5" aria-hidden />
+      </button>
+      {isVisible ? (
+        <span
+          role="tooltip"
+          className="absolute top-6 left-0 z-30 w-56 rounded-lg border border-border bg-surface px-2.5 py-2 text-xs leading-4 text-foreground shadow-lg"
+        >
+          {text}
+        </span>
+      ) : null}
+    </span>
+  )
 }
 
 function ServerIconControl({
@@ -241,21 +274,25 @@ export default function InstancePropertiesPage() {
   const renderField = (field: PropertyFieldDef) => {
     const value = getFieldValue(field)
     const friendly = t(field.labelKey)
-    const hint = field.hintKey ? t(field.hintKey) : undefined
     const id = `prop-${field.key}`
+    const info = (
+      <PropertyInfo name={field.key} text={t(field.infoKey)} />
+    )
 
     if (field.type === "boolean") {
       return (
         <div
           key={field.key}
-          className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface-muted/30 px-4 py-3"
+          className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-muted/30 px-3 py-2.5"
         >
           <div className="min-w-0">
-            <label htmlFor={id} className="block font-mono text-sm font-semibold text-foreground">
-              {field.key}
-            </label>
+            <div className="flex items-center gap-1.5">
+              <label htmlFor={id} className="block font-mono text-sm font-semibold text-foreground">
+                {field.key}
+              </label>
+              {info}
+            </div>
             <p className="text-xs text-muted">{friendly}</p>
-            {hint ? <p className="mt-0.5 text-xs text-muted/80">{hint}</p> : null}
           </div>
           <input
             id={id}
@@ -276,18 +313,19 @@ export default function InstancePropertiesPage() {
       return (
         <div
           key={field.key}
-          className="flex flex-col gap-2 rounded-xl border border-border bg-surface-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-2 rounded-xl border border-border bg-surface-muted/30 px-3 py-2.5"
         >
           <div className="min-w-0">
-            <label htmlFor={id} className="block font-mono text-sm font-semibold text-foreground">
-              {field.key}
-            </label>
+            <div className="flex items-center gap-1.5">
+              <label htmlFor={id} className="block font-mono text-sm font-semibold text-foreground">
+                {field.key}
+              </label>
+              {info}
+            </div>
             <p className="text-xs text-muted">{friendly}</p>
-            {hint ? <p className="mt-0.5 text-xs text-muted/80">{hint}</p> : null}
           </div>
           <Select
             id={id}
-            className="sm:max-w-52"
             value={known ? value : value || field.options[0]?.value || ""}
             disabled={!canEditProps || busy}
             onChange={(event) => setFieldValue(field.key, event.target.value)}
@@ -306,27 +344,26 @@ export default function InstancePropertiesPage() {
     return (
       <div
         key={field.key}
-        className="flex flex-col gap-2 rounded-xl border border-border bg-surface-muted/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        className="flex flex-col gap-2 rounded-xl border border-border bg-surface-muted/30 px-3 py-2.5"
       >
         <div className="min-w-0">
-          <label htmlFor={id} className="block font-mono text-sm font-semibold text-foreground">
-            {field.key}
-          </label>
+          <div className="flex items-center gap-1.5">
+            <label htmlFor={id} className="block font-mono text-sm font-semibold text-foreground">
+              {field.key}
+            </label>
+            {info}
+          </div>
           <p className="text-xs text-muted">{friendly}</p>
-          {hint ? <p className="mt-0.5 text-xs text-muted/80">{hint}</p> : null}
         </div>
-        <div>
-          <Input
-            id={id}
-            className={field.key === "motd" ? "sm:max-w-md" : "sm:max-w-40"}
-            type={field.type === "number" ? "number" : "text"}
-            min={field.min}
-            max={field.max}
-            value={value}
-            disabled={!canEditProps || busy}
-            onChange={(event) => setFieldValue(field.key, event.target.value)}
-          />
-        </div>
+        <Input
+          id={id}
+          type={field.type === "number" ? "number" : "text"}
+          min={field.min}
+          max={field.max}
+          value={value}
+          disabled={!canEditProps || busy}
+          onChange={(event) => setFieldValue(field.key, event.target.value)}
+        />
       </div>
     )
   }
@@ -344,16 +381,33 @@ export default function InstancePropertiesPage() {
         </p>
       ) : null}
 
-      <article className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5">
-        <div>
-          <h2 className="font-[family-name:var(--font-display)] text-lg text-foreground">
-            {t("properties.serverIcon")}
-          </h2>
-          <p className="mt-1 max-w-xl text-sm text-muted">
-            {t("properties.serverIconHint")}
-          </p>
+      <article className="glass-card space-y-4 rounded-2xl p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-[family-name:var(--font-display)] text-lg text-foreground">
+              {t("properties.serverIcon")}
+            </h2>
+            <p className="mt-1 max-w-xl text-sm text-muted">
+              {t("properties.serverIconHint")}
+            </p>
+          </div>
+          <ServerIconControl instanceId={instanceId} canEdit={canEditProps} />
         </div>
-        <ServerIconControl instanceId={instanceId} canEdit={canEditProps} />
+        <div className="rounded-xl border border-border bg-surface-muted/30 px-3 py-2.5">
+          <div className="mb-2 flex items-center gap-1.5">
+            <label htmlFor="prop-motd" className="font-mono text-sm font-semibold text-foreground">
+              motd
+            </label>
+            <PropertyInfo name="motd" text={t("properties.infoMotd")} />
+          </div>
+          <p className="mb-2 text-xs text-muted">{t("properties.motd")}</p>
+          <Input
+            id="prop-motd"
+            value={properties.motd ?? ""}
+            disabled={!canEditProps || busy}
+            onChange={(event) => setFieldValue("motd", event.target.value)}
+          />
+        </div>
       </article>
 
       <form onSubmit={(event) => void handleSaveTyped(event)} className="space-y-5">
@@ -371,8 +425,10 @@ export default function InstancePropertiesPage() {
                     {t(section.titleKey)}
                   </h2>
                 </header>
-                <div className="space-y-2.5 p-4">
-                  {section.fields.map((field) => renderField(field))}
+                <div className="grid gap-2.5 p-4 sm:grid-cols-2">
+                  {section.fields
+                    .filter((field) => field.key !== "motd")
+                    .map((field) => renderField(field))}
                 </div>
               </article>
             )
