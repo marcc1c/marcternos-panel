@@ -47,15 +47,51 @@ async function fetchMojangReleases(): Promise<string[]> {
     .map((v) => v.id)
 }
 
+const PAPER_PRERELEASE = /-(?:pre|rc)(?:-?\d+)?$/i
+
+interface FillProjectResponse {
+  versions?: Record<string, unknown>
+}
+
+function flattenFillVersions(
+  groups: Record<string, unknown> | undefined
+): string[] {
+  const flattened: string[] = []
+  if (!groups) {
+    return flattened
+  }
+  // Fill group keys and each group's list are already newest-first.
+  for (const group of Object.values(groups)) {
+    if (!Array.isArray(group)) {
+      continue
+    }
+    for (const version of group) {
+      if (typeof version === "string" && version) {
+        flattened.push(version)
+      }
+    }
+  }
+  return flattened
+}
+
+function preferStablePaperVersions(versions: string[]): string[] {
+  const stable = versions.filter((version) => !PAPER_PRERELEASE.test(version))
+  return stable.length > 0 ? stable : versions
+}
+
 async function fetchPaperVersions(): Promise<string[]> {
-  const res = await fetch("https://api.papermc.io/v2/projects/paper", {
+  const res = await fetch("https://fill.papermc.io/v3/projects/paper", {
     signal: AbortSignal.timeout(15_000)
   })
   if (!res.ok) {
-    throw new Error(`Paper API HTTP ${res.status}`)
+    throw new Error(`Paper Fill API HTTP ${res.status}`)
   }
-  const data = (await res.json()) as { versions?: string[] }
-  return [...(data.versions ?? [])].reverse()
+  const data = (await res.json()) as FillProjectResponse
+  const versions = preferStablePaperVersions(flattenFillVersions(data.versions))
+  if (versions.length === 0) {
+    throw new Error("Paper Fill API returned no versions")
+  }
+  return versions
 }
 
 async function fetchPurpurVersions(): Promise<string[]> {
@@ -86,7 +122,7 @@ async function fetchRemoteVersions(software: string): Promise<{
 }> {
   switch (software) {
     case "PAPER":
-      return { versions: await fetchPaperVersions(), source: "papermc" }
+      return { versions: await fetchPaperVersions(), source: "papermc-fill" }
     case "PURPUR":
       return { versions: await fetchPurpurVersions(), source: "purpurmc" }
     case "FABRIC":
