@@ -1,4 +1,5 @@
 import type { FastifyRequest } from "fastify"
+import { repairAuditMeta } from "@marcternos/shared"
 import { desc } from "drizzle-orm"
 import type { Db } from "../db/index.js"
 import { auditLogs } from "../db/schema.js"
@@ -66,7 +67,7 @@ export async function writeAudit(
       action: input.action,
       instanceId: input.instanceId ?? null,
       ip: input.ip ?? null,
-      meta: input.meta ? JSON.stringify(input.meta) : null,
+      meta: input.meta ? JSON.stringify(repairAuditMeta(input.meta)) : null,
       createdAt: new Date()
     })
   } catch {
@@ -100,7 +101,9 @@ export async function listAudit(
     let meta: Record<string, unknown> | null = null
     if (row.meta) {
       try {
-        meta = JSON.parse(row.meta) as Record<string, unknown>
+        meta = repairAuditMeta(
+          JSON.parse(row.meta) as Record<string, unknown>
+        ) as Record<string, unknown>
       } catch {
         meta = { raw: row.meta }
       }

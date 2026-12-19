@@ -363,7 +363,9 @@ export const es = {
     action: "Acción",
     instance: "Instancia",
     detail: "Detalle",
-    empty: "Sin eventos todavía."
+    empty: "Sin eventos todavía.",
+    lostGlyphs:
+      "Registro antiguo: algunos caracteres se perdieron al guardar y no se pueden recuperar."
   },
   settings: {
     title: "Ajustes",
@@ -537,6 +539,7 @@ export const es = {
     spawnAnimals: "Spawn animales",
     allowNether: "Permitir Nether",
     motd: "MOTD",
+    motdPreview: "Vista previa",
     serverIcon: "Foto del servidor",
     serverIconHint: "PNG. Se recorta a 64×64 y sale al lado del MOTD en la lista. Reinicia el mundo para verla.",
     serverPort: "Puerto en server.properties",

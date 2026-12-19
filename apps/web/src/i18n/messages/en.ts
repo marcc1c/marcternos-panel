@@ -363,7 +363,9 @@ export const en: Messages = {
     action: "Action",
     instance: "Instance",
     detail: "Detail",
-    empty: "No events yet."
+    empty: "No events yet.",
+    lostGlyphs:
+      "Older record: some characters were lost on save and cannot be recovered."
   },
   settings: {
     title: "Settings",
@@ -536,6 +538,7 @@ export const en: Messages = {
     spawnAnimals: "Spawn animals",
     allowNether: "Allow Nether",
     motd: "MOTD",
+    motdPreview: "Preview",
     serverIcon: "Server icon",
     serverIconHint: "PNG. Cropped to 64×64 and shown next to the MOTD. Restart the world to see it.",
     serverPort: "Port in server.properties",

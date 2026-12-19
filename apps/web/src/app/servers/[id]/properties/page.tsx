@@ -22,6 +22,145 @@ const SECTION_ICONS: Record<string, typeof Swords> = {
   network: Globe2
 }
 
+const MOTD_COLORS: Record<string, string> = {
+  "0": "#000000",
+  "1": "#0000aa",
+  "2": "#00aa00",
+  "3": "#00aaaa",
+  "4": "#aa0000",
+  "5": "#aa00aa",
+  "6": "#ffaa00",
+  "7": "#aaaaaa",
+  "8": "#555555",
+  "9": "#5555ff",
+  a: "#55ff55",
+  b: "#55ffff",
+  c: "#ff5555",
+  d: "#ff55ff",
+  e: "#ffff55",
+  f: "#ffffff"
+}
+
+interface MotdSpan {
+  text: string
+  color: string
+  bold: boolean
+  italic: boolean
+  underline: boolean
+  strike: boolean
+}
+
+function parseMotdPreview(raw: string): MotdSpan[][] {
+  const lines: MotdSpan[][] = [[]]
+  let color = "#ffffff"
+  let bold = false
+  let italic = false
+  let underline = false
+  let strike = false
+  let buffer = ""
+
+  const flush = () => {
+    if (!buffer) {
+      return
+    }
+    lines[lines.length - 1]?.push({
+      text: buffer,
+      color,
+      bold,
+      italic,
+      underline,
+      strike
+    })
+    buffer = ""
+  }
+
+  const source = raw.replace(/\\n/g, "\n")
+  for (let index = 0; index < source.length; index += 1) {
+    const current = source[index]
+    if (current === "\n") {
+      flush()
+      lines.push([])
+      continue
+    }
+    if (current === "§" && source[index + 1]) {
+      flush()
+      const code = source[index + 1].toLowerCase()
+      index += 1
+      if (MOTD_COLORS[code]) {
+        color = MOTD_COLORS[code]
+        bold = false
+        italic = false
+        underline = false
+        strike = false
+        continue
+      }
+      if (code === "l") {
+        bold = true
+        continue
+      }
+      if (code === "o") {
+        italic = true
+        continue
+      }
+      if (code === "n") {
+        underline = true
+        continue
+      }
+      if (code === "m") {
+        strike = true
+        continue
+      }
+      if (code === "r") {
+        color = "#ffffff"
+        bold = false
+        italic = false
+        underline = false
+        strike = false
+      }
+      continue
+    }
+    buffer += current
+  }
+  flush()
+  return lines
+}
+
+function MotdPreview({ value, label }: { value: string; label: string }) {
+  const lines = parseMotdPreview(value)
+  return (
+    <div className="mt-2 rounded-lg bg-black/50 px-3 py-2">
+      <p className="mb-1 text-[11px] font-medium tracking-wide text-muted uppercase">
+        {label}
+      </p>
+      <div
+        className="font-[family-name:var(--font-sans)] text-sm leading-5"
+        aria-hidden
+      >
+        {lines.map((line, lineIndex) => (
+          <p key={`motd-line-${lineIndex}`} className="min-h-5">
+            {line.map((span, spanIndex) => (
+              <span
+                key={`motd-span-${lineIndex}-${spanIndex}`}
+                className={[
+                  span.bold ? "font-bold" : "font-normal",
+                  span.italic ? "italic" : "",
+                  span.underline ? "underline" : "",
+                  span.strike ? "line-through" : ""
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                style={{ color: span.color }}
+              >
+                {span.text}
+              </span>
+            ))}
+          </p>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function PropertyInfo({ name, text }: { name: string; text: string }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -396,11 +535,18 @@ export default function InstancePropertiesPage() {
             </label>
             <PropertyInfo name="motd" text={t("properties.infoMotd")} />
           </div>
-          <Input
+          <textarea
             id="prop-motd"
+            rows={2}
+            spellCheck={false}
+            className="w-full rounded-xl border border-border bg-surface px-3 py-2 font-[family-name:var(--font-sans)] text-sm text-foreground shadow-sm outline-none transition placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
             value={properties.motd ?? ""}
             disabled={!canEditProps || busy}
             onChange={(event) => setFieldValue("motd", event.target.value)}
+          />
+          <MotdPreview
+            value={properties.motd ?? ""}
+            label={t("properties.motdPreview")}
           />
         </div>
       </article>

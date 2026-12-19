@@ -82,9 +82,11 @@ html[data-theme="light"] {
   --color-warning-fg: var(--warning-fg);
   --color-logo-plate: var(--logo-plate);
   --color-logo-ring: var(--logo-ring);
-  --font-sans: var(--font-outfit);
-  --font-mono: var(--font-jetbrains-mono);
-  --font-display: var(--font-display);
+  --font-sans: var(--font-outfit), "Segoe UI", "Segoe UI Symbol", "Segoe UI Emoji",
+    "Noto Sans Symbols", "Noto Sans Symbols 2", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "Segoe UI Symbol", "Segoe UI Emoji",
+    ui-monospace, monospace;
+  --font-display: var(--font-display), "Segoe UI", ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
@@ -94,7 +96,7 @@ body {
     var(--background);
   background-attachment: fixed;
   color: var(--foreground);
-  font-family: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   min-height: 100%;
 }
 
@@ -115,7 +117,7 @@ body {
   border: 1px solid var(--border);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-family: var(--font-mono);
   color: var(--foreground);
 }
 

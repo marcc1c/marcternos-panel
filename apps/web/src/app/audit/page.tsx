@@ -9,6 +9,7 @@ import { ApiError, apiFetch } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { canViewAudit } from "@/lib/permissions"
 import type { AuditEntry, AuditResponse } from "@/lib/types"
+import { repairAuditMeta } from "@marcternos/shared"
 
 const ACTION_LABELS: Record<string, { es: string; en: string }> = {
   "auth.login_failed": { es: "Login fallido", en: "Failed login" },
@@ -67,8 +68,19 @@ function formatChangeValue(value: unknown): string {
   return String(value)
 }
 
+function repairedMeta(entry: AuditEntry): Record<string, unknown> | null {
+  if (!entry.meta) {
+    return null
+  }
+  const repaired = repairAuditMeta(entry.meta)
+  if (!repaired || typeof repaired !== "object" || Array.isArray(repaired)) {
+    return entry.meta
+  }
+  return repaired as Record<string, unknown>
+}
+
 function formatAuditDetail(entry: AuditEntry, empty: string): string {
-  const meta = entry.meta
+  const meta = repairedMeta(entry)
   if (!meta) {
     return empty
   }
@@ -224,7 +236,10 @@ export default function AuditPage() {
                     </td>
                   </tr>
                 ) : null}
-                {entries.map((entry) => (
+                {entries.map((entry) => {
+                  const detail = formatAuditDetail(entry, t("common.emDash"))
+                  const hasLostGlyphs = detail.includes("\uFFFD")
+                  return (
                   <tr key={entry.id} className="border-b border-border align-top">
                     <td className="whitespace-nowrap px-3 py-2 text-muted">
                       {new Date(entry.createdAt).toLocaleString(locale)}
@@ -241,11 +256,17 @@ export default function AuditPage() {
                     <td className="px-3 py-2 font-mono text-xs text-muted">
                       {entry.instanceId ?? t("common.emDash")}
                     </td>
-                    <td className="max-w-md px-3 py-2 text-xs text-muted">
-                      {formatAuditDetail(entry, t("common.emDash"))}
+                    <td className="max-w-md px-3 py-2 font-[family-name:var(--font-sans)] text-xs whitespace-pre-wrap text-muted">
+                      {detail}
+                      {hasLostGlyphs ? (
+                        <p className="mt-1 text-[11px] text-warning-fg">
+                          {t("audit.lostGlyphs")}
+                        </p>
+                      ) : null}
                     </td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>

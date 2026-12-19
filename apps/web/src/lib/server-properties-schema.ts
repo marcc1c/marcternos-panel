@@ -1,3 +1,8 @@
+import {
+  parseJavaProperties,
+  serializeJavaProperties
+} from "@marcternos/shared"
+
 export type PropertyFieldType = "boolean" | "number" | "text" | "select"
 
 export interface PropertyFieldOption {
@@ -243,24 +248,9 @@ export const TYPED_PROPERTY_KEYS = new Set(
 export function serializePropertiesText(
   properties: Record<string, string>
 ): string {
-  return Object.entries(properties)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, value]) => `${key}=${value}`)
-    .join("\n")
+  return serializeJavaProperties(properties, false)
 }
 
 export function parsePropertiesText(text: string): Record<string, string> {
-  const next: Record<string, string> = {}
-  for (const line of text.split(/\r?\n/)) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith("#")) {
-      continue
-    }
-    const eq = trimmed.indexOf("=")
-    if (eq === -1) {
-      continue
-    }
-    next[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1)
-  }
-  return next
+  return parseJavaProperties(text)
 }

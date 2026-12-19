@@ -30,3 +30,12 @@ export {
   isPathProtected,
   normalizeRelativePath
 } from "./file-protection.js"
+export {
+  decodePropertiesBytes,
+  escapeJavaPropertiesValue,
+  parseJavaProperties,
+  repairAuditMeta,
+  repairUtf8Mojibake,
+  serializeJavaProperties,
+  unescapeJavaPropertiesValue
+} from "./java-properties.js"

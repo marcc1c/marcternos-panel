@@ -10,17 +10,20 @@ import "./globals.css"
 
 const outfit = Outfit({
   variable: "--font-outfit",
-  subsets: ["latin"]
+  subsets: ["latin", "latin-ext"],
+  adjustFontFallback: false
 })
 
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
-  subsets: ["latin"]
+  subsets: ["latin", "latin-ext"],
+  adjustFontFallback: false
 })
 
 const sora = Sora({
   variable: "--font-display",
-  subsets: ["latin"]
+  subsets: ["latin", "latin-ext"],
+  adjustFontFallback: false
 })
 
 export async function generateMetadata(): Promise<Metadata> {

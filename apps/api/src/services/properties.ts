@@ -1,5 +1,11 @@
 import { readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
+import {
+  decodePropertiesBytes,
+  parseJavaProperties,
+  serializeJavaProperties,
+  unescapeJavaPropertiesValue
+} from "@marcternos/shared"
 import { eq } from "drizzle-orm"
 import type { Db } from "../db/index.js"
 import { instances } from "../db/schema.js"
@@ -18,31 +24,9 @@ async function requireInstance(db: Db, id: string) {
   return row
 }
 
-function parseProperties(raw: string): Record<string, string> {
-  const result: Record<string, string> = {}
-  for (const line of raw.split(/\r?\n/)) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith("#")) {
-      continue
-    }
-    const eqIndex = trimmed.indexOf("=")
-    if (eqIndex === -1) {
-      continue
-    }
-    const key = trimmed.slice(0, eqIndex).trim()
-    const value = trimmed.slice(eqIndex + 1)
-    if (key) {
-      result[key] = value
-    }
-  }
-  return result
-}
-
-function serializeProperties(properties: Record<string, string>): string {
-  const lines = Object.entries(properties)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, value]) => `${key}=${value}`)
-  return `${lines.join("\n")}\n`
+async function readPropertiesFile(filePath: string): Promise<Record<string, string>> {
+  const bytes = await readFile(filePath)
+  return parseJavaProperties(decodePropertiesBytes(bytes))
 }
 
 function propertiesPath(env: Env, id: string) {
@@ -96,14 +80,13 @@ export async function getProperties(
   const filePath = propertiesPath(env, id)
 
   try {
-    const rawText = await readFile(filePath, "utf8")
-    const parsed = parseProperties(rawText)
+    const parsed = await readPropertiesFile(filePath)
     const normalized = normalizeWhitelistKeys(parsed)
 
     // Heal on-disk duplicates so the next boot / raw editor stay consistent.
     if (whitelistKeysDirty(parsed)) {
       try {
-        await writeFile(filePath, serializeProperties(normalized), "utf8")
+        await writeFile(filePath, serializeJavaProperties(normalized), "utf8")
         await ensureMcWritable(filePath)
       } catch {
         // Read still returns normalized view even if rewrite fails.
@@ -132,7 +115,7 @@ export async function updateProperties(
   const filePath = propertiesPath(env, id)
   let current: Record<string, string> = {}
   try {
-    current = parseProperties(await readFile(filePath, "utf8"))
+    current = await readPropertiesFile(filePath)
   } catch {
     current = {}
   }
@@ -147,13 +130,13 @@ export async function updateProperties(
       delete current[canonicalKey]
       continue
     }
-    current[canonicalKey] = String(value)
+    current[canonicalKey] = unescapeJavaPropertiesValue(String(value))
   }
 
   const normalized = normalizeWhitelistKeys(current)
 
   await ensureInstanceDataDir(path.dirname(filePath))
-  await writeFile(filePath, serializeProperties(normalized), "utf8")
+  await writeFile(filePath, serializeJavaProperties(normalized), "utf8")
   await ensureMcWritable(filePath)
 
   return { properties: normalized }
