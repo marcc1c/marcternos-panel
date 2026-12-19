@@ -103,7 +103,7 @@ export function AppShell({ children, title, description }: AppShellProps) {
                   className={cn(
                     "inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                     isActive
-                      ? "bg-accent text-white"
+                      ? "bg-accent text-accent-contrast"
                       : "bg-surface/80 text-muted ring-1 ring-border hover:bg-surface-muted hover:text-foreground"
                   )}
                   aria-current={isActive ? "page" : undefined}

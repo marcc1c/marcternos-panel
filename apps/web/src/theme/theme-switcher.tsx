@@ -46,7 +46,7 @@ export function ThemeSwitcher({
             className={cn(
               "rounded-md px-2.5 py-1.5 text-xs font-medium uppercase tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
               isActive
-                ? "bg-accent text-white"
+                ? "bg-accent text-accent-contrast"
                 : "text-muted hover:bg-surface-muted hover:text-foreground"
             )}
             aria-pressed={isActive}

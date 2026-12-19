@@ -155,7 +155,7 @@ export function InstanceAddonsPanel({
             type="file"
             accept=".jar,.zip"
             aria-label={t("addons.fileAria")}
-            className="flex-1 text-sm text-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white"
+            className="flex-1 text-sm text-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-accent-contrast"
           />
           <Button type="submit" disabled={busy}>
             <Upload className="size-4" aria-hidden />

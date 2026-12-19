@@ -473,7 +473,7 @@ export default function CreateWorldPage() {
                               className={cn(
                                 "rounded-lg px-2.5 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                                 selected
-                                  ? "bg-accent text-white"
+                                  ? "bg-accent text-accent-contrast"
                                   : "bg-surface text-foreground ring-1 ring-border hover:bg-surface-muted"
                               )}
                             >

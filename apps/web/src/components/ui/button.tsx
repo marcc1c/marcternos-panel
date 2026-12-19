@@ -7,7 +7,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses = {
   primary:
-    "bg-accent text-white hover:bg-accent-deep focus-visible:ring-accent/40",
+    "bg-accent text-accent-contrast hover:bg-accent-deep focus-visible:ring-accent/40",
   secondary:
     "bg-surface text-foreground ring-1 ring-border hover:bg-surface-muted focus-visible:ring-accent/40",
   danger:

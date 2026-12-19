@@ -182,7 +182,7 @@ export default function ServersPage() {
           {canCreate ? (
             <Link
               href="/servers/new"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-sm font-medium text-white transition hover:bg-accent-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-sm font-medium text-accent-contrast transition hover:bg-accent-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <Plus className="size-4" aria-hidden />
               {t("servers.createWizard")}
