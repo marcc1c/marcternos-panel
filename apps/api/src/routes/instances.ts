@@ -9,7 +9,7 @@ import {
   visibleInstanceFilter
 } from "../services/permissions.js"
 import type { DockerService } from "../services/docker.js"
-import { writeAudit } from "../services/audit.js"
+import { actorAudit, writeAudit } from "../services/audit.js"
 import {
   createInstance,
   deleteInstance,
@@ -44,8 +44,7 @@ export function registerInstanceRoutes(
     )
     await writeAudit(deps.db, {
       action: "instance.recover",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: null,
       meta: { recovered }
     })
@@ -62,8 +61,7 @@ export function registerInstanceRoutes(
     const created = await createInstance(deps.db, deps.docker, deps.env, body)
     await writeAudit(deps.db, {
       action: "instance.create",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: created.id,
       meta: { name: created.name }
     })
@@ -88,11 +86,12 @@ export function registerInstanceRoutes(
     const updated = await updateInstance(deps.db, deps.docker, deps.env, id, body)
     await writeAudit(deps.db, {
       action: "instance.update",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: {
-        keys: Object.keys(body),
+        changes: Object.fromEntries(
+          Object.entries(body).map(([key, value]) => [key, value])
+        ),
         pendingRestart: Boolean(updated.pendingRestart)
       }
     })
@@ -106,8 +105,7 @@ export function registerInstanceRoutes(
     const result = await startInstance(deps.db, deps.docker, deps.env, id)
     await writeAudit(deps.db, {
       action: "instance.start",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id
     })
     return result
@@ -120,8 +118,7 @@ export function registerInstanceRoutes(
     const result = await stopInstance(deps.db, deps.docker, id)
     await writeAudit(deps.db, {
       action: "instance.stop",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id
     })
     return result
@@ -134,8 +131,7 @@ export function registerInstanceRoutes(
     const result = await restartInstance(deps.db, deps.docker, deps.env, id)
     await writeAudit(deps.db, {
       action: "instance.restart",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id
     })
     return result
@@ -149,8 +145,7 @@ export function registerInstanceRoutes(
     await deleteInstance(deps.db, deps.docker, deps.env, id, wipe)
     await writeAudit(deps.db, {
       action: "instance.delete",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: { wipe }
     })

@@ -25,7 +25,7 @@ import {
 } from "../services/players.js"
 import { listGamerules, setGamerule } from "../services/gamerules.js"
 import { getProperties, updateProperties } from "../services/properties.js"
-import { writeAudit } from "../services/audit.js"
+import { actorAudit, propertyChanges, writeAudit } from "../services/audit.js"
 
 function bodyObject(request: { body: unknown }): Record<string, unknown> {
   return request.body && typeof request.body === "object"
@@ -58,7 +58,16 @@ export function registerOpsRoutes(
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.CONSOLE_WRITE, id)
     const body = bodyObject(request)
-    return sendConsoleCommand(deps.db, deps.docker, id, body.command)
+    const result = await sendConsoleCommand(deps.db, deps.docker, id, body.command)
+    const command =
+      typeof body.command === "string" ? body.command.trim().slice(0, 240) : ""
+    await writeAudit(deps.db, {
+      action: "console.command",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { command }
+    })
+    return result
   })
 
   app.get("/api/instances/:id/players", async (request) => {
@@ -85,42 +94,90 @@ export function registerOpsRoutes(
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
-    return opPlayer(deps.db, deps.docker, deps.env, id, bodyObject(request))
+    const body = bodyObject(request)
+    const result = await opPlayer(deps.db, deps.docker, deps.env, id, body)
+    await writeAudit(deps.db, {
+      action: "players.op",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { name: body.name }
+    })
+    return result
   })
 
   app.post("/api/instances/:id/players/deop", async (request) => {
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
-    return deopPlayer(deps.db, deps.docker, deps.env, id, bodyObject(request))
+    const body = bodyObject(request)
+    const result = await deopPlayer(deps.db, deps.docker, deps.env, id, body)
+    await writeAudit(deps.db, {
+      action: "players.deop",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { name: body.name }
+    })
+    return result
   })
 
   app.post("/api/instances/:id/players/whitelist/add", async (request) => {
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
-    return whitelistAdd(deps.db, deps.docker, deps.env, id, bodyObject(request))
+    const body = bodyObject(request)
+    const result = await whitelistAdd(deps.db, deps.docker, deps.env, id, body)
+    await writeAudit(deps.db, {
+      action: "players.whitelist_add",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { name: body.name }
+    })
+    return result
   })
 
   app.post("/api/instances/:id/players/whitelist/remove", async (request) => {
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
-    return whitelistRemove(deps.db, deps.docker, deps.env, id, bodyObject(request))
+    const body = bodyObject(request)
+    const result = await whitelistRemove(deps.db, deps.docker, deps.env, id, body)
+    await writeAudit(deps.db, {
+      action: "players.whitelist_remove",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { name: body.name }
+    })
+    return result
   })
 
   app.post("/api/instances/:id/players/ban", async (request) => {
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
-    return banPlayer(deps.db, deps.docker, deps.env, id, bodyObject(request))
+    const body = bodyObject(request)
+    const result = await banPlayer(deps.db, deps.docker, deps.env, id, body)
+    await writeAudit(deps.db, {
+      action: "players.ban",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { name: body.name, reason: body.reason }
+    })
+    return result
   })
 
   app.post("/api/instances/:id/players/pardon", async (request) => {
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.PLAYERS_MANAGE, id)
-    return pardonPlayer(deps.db, deps.docker, deps.env, id, bodyObject(request))
+    const body = bodyObject(request)
+    const result = await pardonPlayer(deps.db, deps.docker, deps.env, id, body)
+    await writeAudit(deps.db, {
+      action: "players.pardon",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { name: body.name }
+    })
+    return result
   })
 
   app.post("/api/instances/:id/players/kick", async (request) => {
@@ -131,8 +188,7 @@ export function registerOpsRoutes(
     const result = await kickPlayer(deps.db, deps.docker, deps.env, id, body)
     await writeAudit(deps.db, {
       action: "players.kick",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: { name: body.name, reason: body.reason }
     })
@@ -147,8 +203,7 @@ export function registerOpsRoutes(
     const result = await banIpPlayer(deps.db, deps.docker, deps.env, id, body)
     await writeAudit(deps.db, {
       action: "players.ban_ip",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: { ip: result.ip, name: result.name }
     })
@@ -163,8 +218,7 @@ export function registerOpsRoutes(
     const result = await pardonIpPlayer(deps.db, deps.docker, deps.env, id, body)
     await writeAudit(deps.db, {
       action: "players.pardon_ip",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: { ip: result.ip, name: result.name }
     })
@@ -210,6 +264,16 @@ export function registerOpsRoutes(
       }
     }
 
+    const changes = propertyChanges(before.properties, saved.properties)
+    if (changes.length > 0) {
+      await writeAudit(deps.db, {
+        action: "properties.update",
+        ...actorAudit(request, session),
+        instanceId: id,
+        meta: { changes }
+      })
+    }
+
     return saved
   })
 
@@ -235,8 +299,7 @@ export function registerOpsRoutes(
     )
     await writeAudit(deps.db, {
       action: "gamerule.set",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: { name: result.name, value: result.value }
     })

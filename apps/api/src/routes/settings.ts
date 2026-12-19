@@ -6,6 +6,7 @@ import type { Env } from "../env.js"
 import { requireSession } from "../middleware/session.js"
 import { assertPermission } from "../services/permissions.js"
 import { getSettings, updateSettings } from "../services/settings.js"
+import { actorAudit, writeAudit } from "../services/audit.js"
 
 export function registerSettingsRoutes(
   app: FastifyInstance,
@@ -24,6 +25,12 @@ export function registerSettingsRoutes(
       request.body && typeof request.body === "object"
         ? (request.body as Record<string, unknown>)
         : {}
-    return updateSettings(deps.db, deps.env, body)
+    const result = await updateSettings(deps.db, deps.env, body)
+    await writeAudit(deps.db, {
+      action: "settings.update",
+      ...actorAudit(request, session),
+      meta: { keys: Object.keys(body) }
+    })
+    return result
   })
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ClipboardList, LogOut, Server, Settings, Users } from "lucide-react"
+import { ClipboardList, Server, Settings, Users } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
 import { PanelFooter } from "@/components/panel-footer"
 import { useI18n } from "@/i18n/locale-provider"
@@ -18,7 +18,7 @@ interface AppShellProps {
 
 export function AppShell({ children, title, description }: AppShellProps) {
   const pathname = usePathname()
-  const { me, signOut, isLoading } = useAuth()
+  const { me, isLoading } = useAuth()
   const { t } = useI18n()
   const showUsers = canViewUsers(me)
   const showAudit = canViewAudit(me)
@@ -66,26 +66,7 @@ export function AppShell({ children, title, description }: AppShellProps) {
               </div>
             </div>
 
-            {me ? (
-              <div className="flex -translate-y-1.5 items-center justify-end gap-2 sm:gap-3">
-                <div className="text-right text-sm">
-                  <p className="font-medium whitespace-nowrap text-foreground">{me.user.name}</p>
-                  <p className="hidden text-muted sm:block">{me.user.email}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void signOut()}
-                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface/80 px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                  aria-label={t("shell.signOutAria")}
-                  tabIndex={0}
-                >
-                  <LogOut className="size-4" aria-hidden />
-                  {t("shell.signOut")}
-                </button>
-              </div>
-            ) : (
-              <div aria-hidden />
-            )}
+            <div aria-hidden />
           </div>
 
           <nav className="flex flex-wrap gap-2" aria-label={t("shell.navAria")}>

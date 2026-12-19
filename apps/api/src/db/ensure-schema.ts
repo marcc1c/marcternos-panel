@@ -130,9 +130,14 @@ async function ensureRequiredPanelObjects(
       "userEmail" text,
       "action" text NOT NULL,
       "instanceId" text,
+      "ip" text,
       "meta" text,
       "createdAt" timestamp with time zone DEFAULT now() NOT NULL
     )
+  `)
+
+  await sql.unsafe(`
+    ALTER TABLE "audit_logs" ADD COLUMN IF NOT EXISTS "ip" text
   `)
 
   await sql.unsafe(`

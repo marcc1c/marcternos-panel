@@ -15,6 +15,7 @@ import {
   removeInstanceMember,
   setInstanceMember
 } from "../services/instance-members.js"
+import { actorAudit, writeAudit } from "../services/audit.js"
 import { validation } from "../lib/errors.js"
 
 function assertCanManageMembers(grants: PermissionGrant[], instanceId: string): void {
@@ -92,7 +93,14 @@ export function registerMemberRoutes(
       throw validation("role must be admin, operator, or viewer")
     }
 
-    return setInstanceMember(deps.db, id, userId, body.role)
+    const result = await setInstanceMember(deps.db, id, userId, body.role)
+    await writeAudit(deps.db, {
+      action: "members.set",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { userId, role: body.role }
+    })
+    return result
   })
 
   app.delete("/api/instances/:id/members/:userId", async (request, reply) => {
@@ -100,6 +108,12 @@ export function registerMemberRoutes(
     const { id, userId } = request.params as { id: string; userId: string }
     assertCanManageMembers(session.grants, id)
     await removeInstanceMember(deps.db, id, userId)
+    await writeAudit(deps.db, {
+      action: "members.remove",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { userId }
+    })
     return reply.code(204).send()
   })
 }

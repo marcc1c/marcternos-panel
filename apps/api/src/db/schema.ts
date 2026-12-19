@@ -196,6 +196,7 @@ export const auditLogs = pgTable("audit_logs", {
   userEmail: text("userEmail"),
   action: text("action").notNull(),
   instanceId: text("instanceId"),
+  ip: text("ip"),
   meta: text("meta"),
   createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow()
 })

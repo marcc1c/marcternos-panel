@@ -8,7 +8,7 @@ import type { Env } from "../env.js"
 import { requireSession } from "../middleware/session.js"
 import { assertPermission } from "../services/permissions.js"
 import type { DockerService } from "../services/docker.js"
-import { writeAudit } from "../services/audit.js"
+import { actorAudit, writeAudit } from "../services/audit.js"
 import {
   createBackup,
   deleteBackup,
@@ -47,8 +47,7 @@ export function registerBackupRoutes(
     const result = await updateBackupSettings(deps.db, id, body)
     await writeAudit(deps.db, {
       action: "backup.settings",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: body
     })
@@ -82,16 +81,14 @@ export function registerBackupRoutes(
     if (created.stoppedServer) {
       await writeAudit(deps.db, {
         action: "instance.stop",
-        userId: session.user.id,
-        userEmail: session.user.email,
+        ...actorAudit(request, session),
         instanceId: id,
         meta: { reason: "backup.create" }
       })
     }
     await writeAudit(deps.db, {
       action: "backup.create",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: {
         backupId: created.id,
@@ -117,8 +114,7 @@ export function registerBackupRoutes(
     const updated = await updateBackupMeta(deps.db, id, backupId, body)
     await writeAudit(deps.db, {
       action: "backup.update",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: { backupId, ...body }
     })
@@ -161,8 +157,7 @@ export function registerBackupRoutes(
     )
     await writeAudit(deps.db, {
       action: "backup.restore",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: {
         backupId,
@@ -180,8 +175,7 @@ export function registerBackupRoutes(
     await deleteBackup(deps.db, deps.env, id, backupId)
     await writeAudit(deps.db, {
       action: "backup.delete",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: { backupId }
     })

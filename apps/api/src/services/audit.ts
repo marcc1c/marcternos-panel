@@ -1,3 +1,4 @@
+import type { FastifyRequest } from "fastify"
 import { desc } from "drizzle-orm"
 import type { Db } from "../db/index.js"
 import { auditLogs } from "../db/schema.js"
@@ -13,6 +14,39 @@ export type AuditAction =
   | "backup.restore"
   | "backup.delete"
 
+export function requestIp(request: FastifyRequest): string | null {
+  const forwarded = request.headers["x-forwarded-for"]
+  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded
+  if (raw) {
+    const first = raw.split(",")[0]?.trim()
+    if (first) {
+      return normalizeIp(first)
+    }
+  }
+
+  const realIp = request.headers["x-real-ip"]
+  if (typeof realIp === "string" && realIp.trim()) {
+    return normalizeIp(realIp.trim())
+  }
+
+  return request.ip ? normalizeIp(request.ip) : null
+}
+
+function normalizeIp(value: string): string {
+  return value.startsWith("::ffff:") ? value.slice(7) : value
+}
+
+export function actorAudit(
+  request: FastifyRequest,
+  session: { user: { id: string; email: string } }
+) {
+  return {
+    userId: session.user.id,
+    userEmail: session.user.email,
+    ip: requestIp(request)
+  }
+}
+
 export async function writeAudit(
   db: Db,
   input: {
@@ -20,6 +54,7 @@ export async function writeAudit(
     userId?: string | null
     userEmail?: string | null
     instanceId?: string | null
+    ip?: string | null
     meta?: Record<string, unknown> | null
   }
 ): Promise<void> {
@@ -30,6 +65,7 @@ export async function writeAudit(
       userEmail: input.userEmail ?? null,
       action: input.action,
       instanceId: input.instanceId ?? null,
+      ip: input.ip ?? null,
       meta: input.meta ? JSON.stringify(input.meta) : null,
       createdAt: new Date()
     })
@@ -48,6 +84,7 @@ export async function listAudit(
     userEmail: string | null
     action: string
     instanceId: string | null
+    ip: string | null
     meta: Record<string, unknown> | null
     createdAt: string
   }>
@@ -75,8 +112,34 @@ export async function listAudit(
       userEmail: row.userEmail,
       action: row.action,
       instanceId: row.instanceId,
+      ip: row.ip,
       meta,
       createdAt: row.createdAt.toISOString()
     }
   })
+}
+
+const SECRET_KEY = /password|secret|token/i
+
+export function propertyChanges(
+  before: Record<string, string>,
+  after: Record<string, string>
+): Array<{ key: string; from: string | null; to: string | null }> {
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)])
+  const changes: Array<{ key: string; from: string | null; to: string | null }> = []
+
+  for (const key of [...keys].sort((a, b) => a.localeCompare(b))) {
+    if (before[key] === after[key]) {
+      continue
+    }
+
+    const secret = SECRET_KEY.test(key)
+    changes.push({
+      key,
+      from: secret ? "(oculto)" : (before[key] ?? null),
+      to: secret ? "(oculto)" : (after[key] ?? null)
+    })
+  }
+
+  return changes
 }

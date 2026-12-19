@@ -352,11 +352,12 @@ export const es = {
   audit: {
     title: "Audit log",
     description:
-      "Acciones sensibles del panel (start/stop/delete/backups y logins fallidos).",
+      "Cambios del panel: propiedades, OP, jugadores, archivos y el resto de modificaciones, con la IP de quien lo hizo.",
     denied: "Necesitas permiso de settings para ver el audit.",
     loadError: "No se pudo cargar el audit",
     when: "Cuándo",
     who: "Quién",
+    ip: "IP",
     action: "Acción",
     instance: "Instancia",
     detail: "Detalle",

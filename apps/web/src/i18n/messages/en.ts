@@ -352,11 +352,12 @@ export const en: Messages = {
   audit: {
     title: "Audit log",
     description:
-      "Sensitive panel actions (start/stop/delete/backups and failed logins).",
+      "Panel changes: properties, OP, players, files, and other edits, with the IP of the person who made them.",
     denied: "You need settings permission to view the audit log.",
     loadError: "Could not load the audit log",
     when: "When",
     who: "Who",
+    ip: "IP",
     action: "Action",
     instance: "Instance",
     detail: "Detail",

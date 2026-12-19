@@ -3,7 +3,7 @@ import type { Auth } from "../auth/index.js"
 import type { Db } from "../db/index.js"
 import type { Env } from "../env.js"
 import { resolveApiBaseUrl } from "../env.js"
-import { writeAudit } from "../services/audit.js"
+import { requestIp, writeAudit } from "../services/audit.js"
 
 /** Mount Better Auth under /api/auth/* using the Web Request bridge. */
 export function registerAuthRoutes(
@@ -85,6 +85,7 @@ export function registerAuthRoutes(
         await writeAudit(db, {
           action: "auth.login_failed",
           userEmail: email,
+          ip: requestIp(request),
           meta: { status: response.status }
         })
       }

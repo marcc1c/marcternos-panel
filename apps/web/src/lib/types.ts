@@ -277,6 +277,7 @@ export interface AuditEntry {
   userEmail: string | null
   action: string
   instanceId: string | null
+  ip: string | null
   meta: Record<string, unknown> | null
   createdAt: string
 }

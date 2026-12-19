@@ -6,7 +6,7 @@ import type { Env } from "../env.js"
 import { requireSession } from "../middleware/session.js"
 import { assertPermission } from "../services/permissions.js"
 import { validation } from "../lib/errors.js"
-import { writeAudit } from "../services/audit.js"
+import { actorAudit, writeAudit } from "../services/audit.js"
 import {
   deleteAddon,
   listAddons,
@@ -43,8 +43,7 @@ export function registerAddonRoutes(
     )
     await writeAudit(deps.db, {
       action: "addon.upload",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: { path: result.path, kind: result.kind }
     })
@@ -58,8 +57,7 @@ export function registerAddonRoutes(
     await deleteAddon(deps.db, deps.env, id, decodeURIComponent(fileName))
     await writeAudit(deps.db, {
       action: "addon.delete",
-      userId: session.user.id,
-      userEmail: session.user.email,
+      ...actorAudit(request, session),
       instanceId: id,
       meta: { fileName }
     })

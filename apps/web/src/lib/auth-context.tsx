@@ -25,8 +25,6 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-const PUBLIC_PATHS = new Set(["/login"])
-
 interface AuthProviderProps {
   children: ReactNode
 }
@@ -69,7 +67,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
 
     setMe(null)
-    router.replace("/login")
+    router.replace("/")
   }, [router])
 
   useEffect(() => {
@@ -77,19 +75,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     const boot = async () => {
       setIsLoading(true)
-      const session = await refresh()
+      await refresh()
 
       if (cancelled) {
         return
       }
 
-      const isPublic = PUBLIC_PATHS.has(pathname)
-
-      if (!session && !isPublic) {
-        router.replace("/login")
-      }
-
-      if (session && pathname === "/login") {
+      if (pathname === "/login") {
         router.replace("/")
       }
 

@@ -6,6 +6,7 @@ import type { Db } from "../db/index.js"
 import type { Env } from "../env.js"
 import { requireSession } from "../middleware/session.js"
 import { assertPermission } from "../services/permissions.js"
+import { actorAudit, writeAudit } from "../services/audit.js"
 import { validation } from "../lib/errors.js"
 import {
   createDirectory,
@@ -61,7 +62,23 @@ export async function registerFileRoutes(
     if (!body.path) {
       throw validation("path is required")
     }
-    return writeTextFile(deps.db, deps.env, id, body.path, body.content ?? "")
+    const result = await writeTextFile(
+      deps.db,
+      deps.env,
+      id,
+      body.path,
+      body.content ?? ""
+    )
+    await writeAudit(deps.db, {
+      action: "files.write",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: {
+        path: body.path,
+        bytes: (body.content ?? "").length
+      }
+    })
+    return result
   })
 
   app.get("/api/instances/:id/files/download", async (request, reply) => {
@@ -106,7 +123,14 @@ export async function registerFileRoutes(
     if (!body.path || !body.newName) {
       throw validation("path and newName are required")
     }
-    return renamePath(deps.db, deps.env, id, body.path, body.newName)
+    const result = await renamePath(deps.db, deps.env, id, body.path, body.newName)
+    await writeAudit(deps.db, {
+      action: "files.rename",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { path: body.path, newName: body.newName }
+    })
+    return result
   })
 
   app.post("/api/instances/:id/files/mkdir", async (request) => {
@@ -120,7 +144,14 @@ export async function registerFileRoutes(
     if (!body.path) {
       throw validation("path is required")
     }
-    return createDirectory(deps.db, deps.env, id, body.path)
+    const result = await createDirectory(deps.db, deps.env, id, body.path)
+    await writeAudit(deps.db, {
+      action: "files.mkdir",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { path: body.path }
+    })
+    return result
   })
 
   app.get("/api/instances/:id/server-icon", async (request, reply) => {
@@ -142,7 +173,14 @@ export async function registerFileRoutes(
     if (!file) {
       throw validation("file is required")
     }
-    return saveServerIcon(deps.db, deps.env, id, file.file)
+    const result = await saveServerIcon(deps.db, deps.env, id, file.file)
+    await writeAudit(deps.db, {
+      action: "files.icon",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { fileName: file.filename }
+    })
+    return result
   })
 
   app.post("/api/instances/:id/files/upload", async (request) => {
@@ -154,7 +192,21 @@ export async function registerFileRoutes(
     if (!file) {
       throw validation("file is required")
     }
-    return saveUpload(deps.db, deps.env, id, dir, file.filename, file.file)
+    const result = await saveUpload(
+      deps.db,
+      deps.env,
+      id,
+      dir,
+      file.filename,
+      file.file
+    )
+    await writeAudit(deps.db, {
+      action: "files.upload",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { path: dir, fileName: file.filename }
+    })
+    return result
   })
 
   app.delete("/api/instances/:id/files", async (request) => {
@@ -165,6 +217,13 @@ export async function registerFileRoutes(
     if (!pathQuery) {
       throw validation("path is required")
     }
-    return deletePath(deps.db, deps.env, id, pathQuery)
+    const result = await deletePath(deps.db, deps.env, id, pathQuery)
+    await writeAudit(deps.db, {
+      action: "files.delete",
+      ...actorAudit(request, session),
+      instanceId: id,
+      meta: { path: pathQuery }
+    })
+    return result
   })
 }

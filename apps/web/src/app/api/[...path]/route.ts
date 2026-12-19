@@ -61,8 +61,13 @@ async function proxyRequest(
     request.nextUrl.protocol.replace(":", "") || "http"
   )
   const forwardedFor = request.headers.get("x-forwarded-for")
+  const directIp =
+    request.headers.get("x-real-ip") ||
+    ("ip" in request && typeof request.ip === "string" ? request.ip : "")
   if (forwardedFor) {
     headers.set("x-forwarded-for", forwardedFor)
+  } else if (directIp) {
+    headers.set("x-forwarded-for", directIp)
   }
 
   const method = request.method.toUpperCase()
