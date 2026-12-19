@@ -54,28 +54,39 @@ export function AppShell({ children, title, description }: AppShellProps) {
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-30 border-b border-border/50 bg-background/75 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
-          <div className="flex justify-center">
-            <BrandLogo size="lg" priority />
-          </div>
+          <div className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+            <div aria-hidden />
 
-          {me ? (
-            <div className="flex items-center justify-center gap-3">
-              <div className="text-sm">
-                <p className="font-medium text-foreground">{me.user.name}</p>
-                <p className="text-muted">{me.user.email}</p>
+            <div className="justify-self-center">
+              <div className="sm:hidden">
+                <BrandLogo size="sm" priority />
               </div>
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface/80 px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                aria-label={t("shell.signOutAria")}
-                tabIndex={0}
-              >
-                <LogOut className="size-4" aria-hidden />
-                {t("shell.signOut")}
-              </button>
+              <div className="hidden sm:block">
+                <BrandLogo size="lg" priority />
+              </div>
             </div>
-          ) : null}
+
+            {me ? (
+              <div className="flex -translate-y-1.5 items-center justify-end gap-2 sm:gap-3">
+                <div className="text-right text-sm">
+                  <p className="font-medium whitespace-nowrap text-foreground">{me.user.name}</p>
+                  <p className="hidden text-muted sm:block">{me.user.email}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface/80 px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  aria-label={t("shell.signOutAria")}
+                  tabIndex={0}
+                >
+                  <LogOut className="size-4" aria-hidden />
+                  {t("shell.signOut")}
+                </button>
+              </div>
+            ) : (
+              <div aria-hidden />
+            )}
+          </div>
 
           <nav className="flex flex-wrap gap-2" aria-label={t("shell.navAria")}>
             {navItems.map((item) => {
