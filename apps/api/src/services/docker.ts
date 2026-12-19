@@ -17,6 +17,10 @@ import {
 } from "../lib/instance-data-dir.js"
 import type { InstanceRow } from "../db/schema.js"
 import { resolveMcMemoryBudget } from "../lib/memory.js"
+import {
+  decodeDockerConsoleBuffer,
+  splitConsoleLines
+} from "../lib/console-text.js"
 
 function dockerErrorMessage(error: unknown): string {
   if (error instanceof Error) {
@@ -640,13 +644,7 @@ export function createDockerService(env: Env): DockerService {
       timestamps: false
     })) as Buffer
 
-    const text = buffer.toString("utf8")
-    // Docker multiplexed stream often prefixes frames; strip non-printables lightly
-    const cleaned = text.replace(/\u0000/g, "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "")
-    const lines = cleaned
-      .split(/\r?\n/)
-      .map((line) => line.replace(/^[^\x20-\x7E]* /, "").trimEnd())
-      .filter((line) => line.length > 0)
+    const lines = splitConsoleLines(decodeDockerConsoleBuffer(buffer))
 
     return { lines, source: "docker" }
   }
@@ -679,10 +677,7 @@ export function createDockerService(env: Env): DockerService {
         stream.on("end", () => resolve())
       })
 
-      return Buffer.concat(chunks)
-        .toString("utf8")
-        .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "")
-        .trim()
+      return decodeDockerConsoleBuffer(Buffer.concat(chunks)).trim()
     })
 
   const getStats: DockerService["getStats"] = async (instance) => {

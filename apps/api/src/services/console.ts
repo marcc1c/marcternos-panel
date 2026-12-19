@@ -5,6 +5,7 @@ import type { Db } from "../db/index.js"
 import { instances } from "../db/schema.js"
 import type { Env } from "../env.js"
 import { ApiError, conflict, notFound, validation } from "../lib/errors.js"
+import { splitConsoleLines } from "../lib/console-text.js"
 import type { DockerService } from "./docker.js"
 
 async function requireInstance(db: Db, id: string) {
@@ -86,10 +87,7 @@ export async function getInstanceLogs(
   const logPath = path.join(env.DATA_ROOT, id, "logs", "latest.log")
   try {
     const raw = await readFile(logPath, "utf8")
-    const lines = filterConsoleLines(
-      raw.split(/\r?\n/).filter((line) => line.length > 0),
-      safeTail
-    )
+    const lines = filterConsoleLines(splitConsoleLines(raw), safeTail)
     return {
       lines,
       source: lines.length > 0 ? "file" : "empty"
