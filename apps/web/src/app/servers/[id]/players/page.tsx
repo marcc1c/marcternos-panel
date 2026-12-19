@@ -17,6 +17,7 @@ export default function InstancePlayersPage() {
   const { t } = useI18n()
   const {
     instanceId,
+    instance,
     players,
     busy,
     canSeePlayers,
@@ -65,7 +66,12 @@ export default function InstancePlayersPage() {
                 {t("instance.playersListHint")}
               </p>
               <p className="mt-1 text-xs text-muted">
-                {t("instance.onlineVia", { source: players.onlineSource })}
+                {players.onlineSource === "rcon"
+                  ? t("instance.onlineViaRcon")
+                  : instance?.status === "stopped" ||
+                      instance?.status === "stopping"
+                    ? t("instance.onlineStopped")
+                    : t("instance.onlineRconDown")}
               </p>
             </div>
             <Button
