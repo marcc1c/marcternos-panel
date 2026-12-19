@@ -4,6 +4,23 @@ function nameKey(name: string) {
   return name.trim().toLowerCase()
 }
 
+/** OP first, then case-insensitive name. Online is not a sort key. */
+export function comparePlayerSummaries(
+  a: Pick<PlayerSummary, "name" | "op">,
+  b: Pick<PlayerSummary, "name" | "op">
+) {
+  if (a.op !== b.op) {
+    return a.op ? -1 : 1
+  }
+  return a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+}
+
+export function sortPlayerSummaries<T extends Pick<PlayerSummary, "name" | "op">>(
+  players: T[]
+) {
+  return [...players].sort(comparePlayerSummaries)
+}
+
 function setHas(list: string[] | undefined, name: string) {
   if (!list?.length) {
     return false
@@ -21,17 +38,19 @@ export function resolvePlayerSummaries(
   }
 
   if (Array.isArray(response.players)) {
-    return response.players.map((player) => ({
-      name: player.name,
-      online: Boolean(player.online),
-      op: Boolean(player.op),
-      whitelisted: Boolean(player.whitelisted),
-      bannedUuid: Boolean(player.bannedUuid),
-      bannedIp: Boolean(player.bannedIp),
-      ip: player.ip ?? null,
-      dimension: player.dimension ?? null,
-      location: player.location ?? null
-    }))
+    return sortPlayerSummaries(
+      response.players.map((player) => ({
+        name: player.name,
+        online: Boolean(player.online),
+        op: Boolean(player.op),
+        whitelisted: Boolean(player.whitelisted),
+        bannedUuid: Boolean(player.bannedUuid),
+        bannedIp: Boolean(player.bannedIp),
+        ip: player.ip ?? null,
+        dimension: player.dimension ?? null,
+        location: player.location ?? null
+      }))
+    )
   }
 
   const names = new Set<string>()
@@ -48,9 +67,8 @@ export function resolvePlayerSummaries(
     }
   }
 
-  return Array.from(names)
-    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }))
-    .map((name) => ({
+  return sortPlayerSummaries(
+    Array.from(names).map((name) => ({
       name,
       online: setHas(response.online, name),
       op: setHas(response.ops, name),
@@ -62,6 +80,7 @@ export function resolvePlayerSummaries(
       dimension: null,
       location: null
     }))
+  )
 }
 
 export function findPlayerSummary(
@@ -121,15 +140,15 @@ export function filterPlayerSummaries(
   filter: PlayersFilter
 ) {
   if (filter === "whitelist") {
-    return players.filter((player) => player.whitelisted)
+    return sortPlayerSummaries(players.filter((player) => player.whitelisted))
   }
   if (filter === "ban-ip") {
-    return players.filter((player) => player.bannedIp)
+    return sortPlayerSummaries(players.filter((player) => player.bannedIp))
   }
   if (filter === "ban-uuid") {
-    return players.filter((player) => player.bannedUuid)
+    return sortPlayerSummaries(players.filter((player) => player.bannedUuid))
   }
-  return players
+  return sortPlayerSummaries(players)
 }
 
 export function mergeDetailOntoSummary(

@@ -23,6 +23,23 @@ export interface PlayerSummary {
   bannedIp: boolean
 }
 
+/** OP first, then case-insensitive name. Online is not a sort key. */
+export function comparePlayerSummaries(
+  a: Pick<PlayerSummary, "name" | "op">,
+  b: Pick<PlayerSummary, "name" | "op">
+): number {
+  if (a.op !== b.op) {
+    return a.op ? -1 : 1
+  }
+  return a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+}
+
+export function sortPlayerSummaries<T extends Pick<PlayerSummary, "name" | "op">>(
+  players: T[]
+): T[] {
+  return [...players].sort(comparePlayerSummaries)
+}
+
 /** Player detail including optional NBT location. */
 export interface PlayerDetail extends PlayerSummary {
   uuid: string | null
@@ -240,7 +257,7 @@ function namesFromBannedIps(
   return names
 }
 
-function buildPlayerSummaries(input: {
+export function buildPlayerSummaries(input: {
   online: string[]
   ops: string[]
   whitelist: string[]
@@ -279,14 +296,7 @@ function buildPlayerSummaries(input: {
     bannedIp: bannedIpSet.has(key)
   }))
 
-  players.sort((a, b) => {
-    if (a.online !== b.online) {
-      return a.online ? -1 : 1
-    }
-    return a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
-  })
-
-  return players
+  return sortPlayerSummaries(players)
 }
 
 async function resolveUuid(env: Env, id: string, playerName: string): Promise<string | null> {
