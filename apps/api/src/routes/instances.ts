@@ -74,7 +74,7 @@ export function registerInstanceRoutes(
     const session = await requireSession(request, deps.auth, deps.db)
     const { id } = request.params as { id: string }
     assertPermission(session.grants, PERMISSIONS.INSTANCE_VIEW, id)
-    return getInstance(deps.db, deps.docker, id)
+    return getInstance(deps.db, deps.docker, deps.env, id)
   })
 
   app.patch("/api/instances/:id", async (request) => {
@@ -85,7 +85,7 @@ export function registerInstanceRoutes(
       request.body && typeof request.body === "object"
         ? (request.body as Record<string, unknown>)
         : {}
-    const updated = await updateInstance(deps.db, deps.docker, id, body)
+    const updated = await updateInstance(deps.db, deps.docker, deps.env, id, body)
     await writeAudit(deps.db, {
       action: "instance.update",
       userId: session.user.id,

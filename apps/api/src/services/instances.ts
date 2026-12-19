@@ -277,14 +277,15 @@ export async function listInstances(
 
   const result: InstanceDto[] = []
   for (const row of rows) {
+    const concrete = await persistConcreteVersion(db, env, row)
     try {
-      const dto = await syncFromDocker(db, docker, row)
+      const dto = await syncFromDocker(db, docker, concrete)
       if (dto) {
         result.push(dto)
       }
     } catch (error) {
       if (error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE") {
-        result.push(toDto(row, { dockerError: error.message }))
+        result.push(toDto(concrete, { dockerError: error.message }))
         continue
       }
       throw error
@@ -412,6 +413,7 @@ export async function createInstance(
 export async function getInstance(
   db: Db,
   docker: DockerService,
+  env: Env,
   id: string
 ): Promise<InstanceDto> {
   const [row] = await db.select().from(instances).where(eq(instances.id, id)).limit(1)
@@ -419,15 +421,17 @@ export async function getInstance(
     throw notFound("Instance not found")
   }
 
+  const concrete = await persistConcreteVersion(db, env, row)
+
   try {
-    const dto = await syncFromDocker(db, docker, row)
+    const dto = await syncFromDocker(db, docker, concrete)
     if (!dto) {
       throw notFound("Instance not found")
     }
     return dto
   } catch (error) {
     if (error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE") {
-      return toDto(row, { dockerError: error.message })
+      return toDto(concrete, { dockerError: error.message })
     }
     throw error
   }
@@ -456,6 +460,30 @@ export interface InstanceStatsDto {
   connectHost: string
   /** ISO timestamp of the current container start, or null when stopped. */
   startedAt: string | null
+}
+
+/** Replace a stored LATEST value with the Minecraft version already installed. */
+async function persistConcreteVersion(
+  db: Db,
+  env: Env,
+  row: InstanceRow
+): Promise<InstanceRow> {
+  if (!isLatestVersion(row.version)) {
+    return row
+  }
+
+  const installed = await readInstalledMcVersion(path.join(env.DATA_ROOT, row.id))
+  if (!installed) {
+    return row
+  }
+
+  const [updated] = await db
+    .update(instances)
+    .set({ version: installed, updatedAt: new Date() })
+    .where(eq(instances.id, row.id))
+    .returning()
+
+  return updated ?? { ...row, version: installed }
 }
 
 async function readInstalledMcVersion(dir: string): Promise<string | null> {
@@ -632,6 +660,7 @@ export async function getInstanceStats(
 export async function updateInstance(
   db: Db,
   docker: DockerService,
+  env: Env,
   id: string,
   body: Record<string, unknown>
 ): Promise<InstanceDto> {
@@ -660,7 +689,11 @@ export async function updateInstance(
   }
 
   if (typeof body.version === "string" && body.version.trim()) {
-    patch.version = body.version.trim()
+    const version = body.version.trim()
+    if (isLatestVersion(version)) {
+      throw validation("Elige una versión concreta. LATEST no está permitido.")
+    }
+    patch.version = version
   }
 
   if (typeof body.memory === "string" && body.memory.trim()) {
@@ -701,7 +734,7 @@ export async function updateInstance(
         .update(instances)
         .set({ containerId: null, updatedAt: new Date() })
         .where(eq(instances.id, id))
-      const refreshed = await getInstance(db, docker, id)
+      const refreshed = await getInstance(db, docker, env, id)
       return { ...refreshed, pendingRestart: false }
     } catch (error) {
       if (!(error instanceof ApiError && error.code === "DOCKER_UNAVAILABLE")) {
@@ -729,6 +762,7 @@ export async function startInstance(
   }
 
   const settings = await getSettings(db, env)
+  const concrete = await persistConcreteVersion(db, env, row)
 
   // Fix mode 000 / root-only dirs before itzg tries to write eula.txt.
   await ensureInstanceDataDir(path.join(env.DATA_ROOT, id))
@@ -739,7 +773,7 @@ export async function startInstance(
     .where(eq(instances.id, id))
 
   try {
-    const live = await docker.startInstance(row, { image: settings.mcImage })
+    const live = await docker.startInstance(concrete, { image: settings.mcImage })
     const [updated] = await db
       .update(instances)
       .set({

@@ -20,6 +20,15 @@ import type { Instance, InstancesResponse } from "@/lib/types"
 /** Match instance detail status poll — keeps home cards in sync across clients. */
 const HOME_POLL_MS = 5000
 
+function instanceVersionLabel(version: string): string {
+  const trimmed = version.trim()
+  const normalized = trimmed.toUpperCase()
+  if (!trimmed || normalized === "LATEST" || normalized === "LATESTRELEASE") {
+    return "—"
+  }
+  return trimmed
+}
+
 export default function ServersPage() {
   const { me, isLoading } = useAuth()
   const { t } = useI18n()
@@ -252,7 +261,7 @@ export default function ServersPage() {
                         <StatusBadge status={instance.status} />
                       </div>
                       <p className="mt-1 text-sm text-muted">
-                        {instance.software} · {instance.version} · :{instance.mcPort}
+                        {instance.software} · {instanceVersionLabel(instance.version)} · :{instance.mcPort}
                       </p>
                     </Link>
 
