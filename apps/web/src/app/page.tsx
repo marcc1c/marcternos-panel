@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { Play, Plus, Square, Trash2 } from "lucide-react"
+import { Play, Plus, Square } from "lucide-react"
 import { AppShell } from "@/components/app-shell"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
@@ -11,7 +11,6 @@ import { ApiError, apiFetch } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import {
   canCreateInstances,
-  canDeleteInstance,
   canStartInstance,
   canStopInstance
 } from "@/lib/permissions"
@@ -34,12 +33,8 @@ export default function ServersPage() {
   const { t } = useI18n()
   const [instances, setInstances] = useState<Instance[]>([])
   const [listError, setListError] = useState<string | null>(null)
-  const [formSuccess, setFormSuccess] = useState<string | null>(null)
   const [isLoadingList, setIsLoadingList] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<Instance | null>(null)
-  const [wipeData, setWipeData] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
 
   const canCreate = canCreateInstances(me)
 
@@ -135,38 +130,6 @@ export default function ServersPage() {
     }
   }
 
-  const handleDelete = async () => {
-    if (!deleteTarget) {
-      return
-    }
-
-    setIsDeleting(true)
-    setListError(null)
-
-    try {
-      const wipeQuery = wipeData ? "?wipe=true" : "?wipe=false"
-      await apiFetch<void>(`/api/instances/${deleteTarget.id}${wipeQuery}`, {
-        method: "DELETE"
-      })
-      setInstances((current) =>
-        current.filter((item) => item.id !== deleteTarget.id)
-      )
-      setFormSuccess(
-        wipeData
-          ? t("servers.deletedWiped", { name: deleteTarget.name })
-          : t("servers.deletedKept", { name: deleteTarget.name })
-      )
-      setDeleteTarget(null)
-      setWipeData(false)
-    } catch (err) {
-      setListError(
-        err instanceof Error ? err.message : t("servers.deleteError")
-      )
-    } finally {
-      setIsDeleting(false)
-    }
-  }
-
   return (
     <AppShell title={t("servers.title")}>
       <div className="flex flex-col gap-6">
@@ -189,15 +152,6 @@ export default function ServersPage() {
             </Link>
           ) : null}
         </div>
-
-        {formSuccess ? (
-          <p
-            className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent-fg ring-1 ring-accent/30"
-            role="status"
-          >
-            {formSuccess}
-          </p>
-        ) : null}
 
         {listError ? (
           <p
@@ -232,7 +186,6 @@ export default function ServersPage() {
             ? instances.map((instance) => {
                 const canStart = canStartInstance(me, instance.id)
                 const canStop = canStopInstance(me, instance.id)
-                const canDelete = canDeleteInstance(me, instance.id)
                 const isBusy = busyId === instance.id
                 const isRunning =
                   instance.status === "running" || instance.status === "starting"
@@ -293,23 +246,6 @@ export default function ServersPage() {
                           {t("common.stop")}
                         </Button>
                       ) : null}
-                      {canDelete ? (
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          disabled={isBusy}
-                          onClick={() => {
-                            setWipeData(false)
-                            setDeleteTarget(instance)
-                          }}
-                          aria-label={t("servers.deleteAria", {
-                            name: instance.name
-                          })}
-                        >
-                          <Trash2 className="size-4" aria-hidden />
-                          {t("common.delete")}
-                        </Button>
-                      ) : null}
                     </div>
                   </article>
                 )
@@ -317,58 +253,6 @@ export default function ServersPage() {
             : null}
         </section>
       </div>
-
-      {deleteTarget ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-instance-title"
-        >
-          <div className="w-full max-w-md rounded-2xl bg-surface p-5 ring-1 ring-border">
-            <h2
-              id="delete-instance-title"
-              className="font-[family-name:var(--font-display)] text-xl text-foreground"
-            >
-              {t("servers.deleteTitle", { name: deleteTarget.name })}
-            </h2>
-            <p className="mt-2 text-sm text-muted">
-              {t("servers.deleteBody")}
-            </p>
-            <label className="mt-4 flex items-center gap-2 text-sm text-foreground">
-              <input
-                type="checkbox"
-                className="size-4 accent-[var(--accent)]"
-                checked={wipeData}
-                onChange={(event) => setWipeData(event.target.checked)}
-              />
-              {t("servers.deleteWipe")}
-            </label>
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <Button
-                variant="secondary"
-                disabled={isDeleting}
-                onClick={() => {
-                  setDeleteTarget(null)
-                  setWipeData(false)
-                }}
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button
-                variant="danger"
-                disabled={isDeleting}
-                onClick={() => void handleDelete()}
-                aria-label={t("servers.confirmDeleteAria", {
-                  name: deleteTarget.name
-                })}
-              >
-                {isDeleting ? t("common.deleting") : t("common.delete")}
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </AppShell>
   )
 }

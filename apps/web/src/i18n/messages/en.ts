@@ -250,6 +250,9 @@ export const en: Messages = {
     jvmHint: "Optional · passed as JVM_OPTS to itzg",
     saveConfig: "Save settings",
     noUpdatePermission: "Missing `instance.update` permission.",
+    deleteSection: "Delete instance",
+    deleteHelp:
+      "Remove this server from the panel. You can keep or wipe the world files.",
     memoryHint: "e.g. 2G",
     cardPlayers: "Players",
     cardSoftware: "Software",

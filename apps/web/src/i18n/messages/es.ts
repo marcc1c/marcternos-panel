@@ -248,6 +248,9 @@ export const es = {
     jvmHint: "Opcional · se pasa como JVM_OPTS a itzg",
     saveConfig: "Guardar ajustes",
     noUpdatePermission: "Sin permiso `instance.update`.",
+    deleteSection: "Eliminar instancia",
+    deleteHelp:
+      "Quita este servidor del panel. Puedes conservar o borrar los archivos del mundo.",
     memoryHint: "Ej. 2G",
     cardPlayers: "Jugadores",
     cardSoftware: "Software",
