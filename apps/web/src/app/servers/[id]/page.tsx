@@ -513,7 +513,15 @@ export default function InstanceDashboardPage() {
             <h2 className="text-base font-bold text-foreground">
               {t("instance.liveConsole")}
             </h2>
-            <p className="text-sm text-muted">{uptimeLabel}</p>
+            <p
+              className={
+                stats?.running
+                  ? "rounded-full bg-emerald-500/15 px-3 py-1 text-base font-bold tracking-wide text-emerald-400 ring-1 ring-emerald-500/40"
+                  : "text-sm font-medium text-muted"
+              }
+            >
+              {uptimeLabel}
+            </p>
             {consoleNote ? (
               <p className="text-xs text-accent-fg" role="status">
                 {consoleNote}

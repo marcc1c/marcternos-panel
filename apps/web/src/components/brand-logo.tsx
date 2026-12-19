@@ -36,16 +36,10 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const dims = sizeMap[size]
 
-  // Logo asset is white artwork — always sit it on a dark plate so it reads in both themes.
   const image = (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-xl bg-logo-plate shadow-sm ring-1 ring-logo-ring",
-        dims.pad
-      )}
-    >
+    <span className={cn("inline-flex items-center", dims.pad)}>
       <Image
-        src="/brand/ui_logo_marcternos_full.png"
+        src="/brand/ui_logo_marcternos_full_yellow.png"
         alt="marcternos"
         width={dims.width}
         height={dims.height}

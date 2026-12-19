@@ -54,8 +54,12 @@ export function AppShell({ children, title, description }: AppShellProps) {
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-30 border-b border-border/50 bg-background/75 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
+          <div className="flex justify-center">
+            <BrandLogo size="lg" priority />
+          </div>
+
           {me ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center justify-center gap-3">
               <div className="text-sm">
                 <p className="font-medium text-foreground">{me.user.name}</p>
                 <p className="text-muted">{me.user.email}</p>
@@ -72,8 +76,6 @@ export function AppShell({ children, title, description }: AppShellProps) {
               </button>
             </div>
           ) : null}
-
-          <BrandLogo size="lg" priority />
 
           <nav className="flex flex-wrap gap-2" aria-label={t("shell.navAria")}>
             {navItems.map((item) => {
