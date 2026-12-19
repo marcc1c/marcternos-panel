@@ -1,5 +1,6 @@
 import { createWriteStream } from "node:fs"
 import {
+  open,
   readdir,
   rename,
   rm,
@@ -50,6 +51,186 @@ export interface BackupSettingsDto {
   retainNormal: number
   retainPreRestore: number
   lastAutoAt: string | null
+}
+
+export type BackupDiskIssueReason =
+  | "not_in_database"
+  | "missing_file"
+  | "zero_bytes"
+  | "not_zip"
+
+export interface BackupDiskIssue {
+  fileName: string
+  sizeBytes: number
+  reason: BackupDiskIssueReason
+  id?: string
+}
+
+const ZIP_LOCAL_HEADER = Buffer.from([0x50, 0x4b, 0x03, 0x04])
+const ZIP_EOCD = Buffer.from([0x50, 0x4b, 0x05, 0x06])
+const ZIP_SPANNED = Buffer.from([0x50, 0x4b, 0x07, 0x08])
+const ZIP_EOCD_MIN_BYTES = 22
+const ZIP_MAX_COMMENT_BYTES = 65535
+
+function isZipMagic(header: Buffer) {
+  return (
+    header.length >= 4 &&
+    (header.subarray(0, 4).equals(ZIP_LOCAL_HEADER) ||
+      header.subarray(0, 4).equals(ZIP_EOCD) ||
+      header.subarray(0, 4).equals(ZIP_SPANNED))
+  )
+}
+
+function isSafeBackupFileName(fileName: string) {
+  return (
+    fileName.length > 0 &&
+    !fileName.includes("/") &&
+    !fileName.includes("\\") &&
+    !fileName.includes("..")
+  )
+}
+
+async function inspectBackupFile(fullPath: string): Promise<{
+  exists: boolean
+  sizeBytes: number
+  usable: boolean
+  reason: Exclude<BackupDiskIssueReason, "not_in_database"> | null
+}> {
+  try {
+    const fileStat = await stat(fullPath)
+    if (!fileStat.isFile()) {
+      return {
+        exists: false,
+        sizeBytes: 0,
+        usable: false,
+        reason: "missing_file"
+      }
+    }
+
+    const sizeBytes = fileStat.size
+    if (sizeBytes === 0) {
+      return {
+        exists: true,
+        sizeBytes,
+        usable: false,
+        reason: "zero_bytes"
+      }
+    }
+
+    const handle = await open(fullPath, "r")
+    try {
+      const header = Buffer.alloc(4)
+      const headerRead = await handle.read(header, 0, 4, 0)
+      if (headerRead.bytesRead < 4 || !isZipMagic(header)) {
+        return {
+          exists: true,
+          sizeBytes,
+          usable: false,
+          reason: "not_zip"
+        }
+      }
+
+      const tailLen = Math.min(sizeBytes, ZIP_EOCD_MIN_BYTES + ZIP_MAX_COMMENT_BYTES)
+      const tail = Buffer.alloc(tailLen)
+      await handle.read(tail, 0, tailLen, sizeBytes - tailLen)
+      const eocdAt = tail.lastIndexOf(ZIP_EOCD)
+      if (eocdAt < 0 || tailLen - eocdAt < ZIP_EOCD_MIN_BYTES) {
+        return {
+          exists: true,
+          sizeBytes,
+          usable: false,
+          reason: "not_zip"
+        }
+      }
+
+      return {
+        exists: true,
+        sizeBytes,
+        usable: true,
+        reason: null
+      }
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    return {
+      exists: false,
+      sizeBytes: 0,
+      usable: false,
+      reason: "missing_file"
+    }
+  }
+}
+
+async function listDiskBackupZipNames(dir: string): Promise<string[]> {
+  try {
+    const entries = await readdir(dir, { withFileTypes: true })
+    return entries
+      .filter(
+        (entry) =>
+          entry.isFile() &&
+          isSafeBackupFileName(entry.name) &&
+          entry.name.toLowerCase().endsWith(".zip")
+      )
+      .map((entry) => entry.name)
+  } catch {
+    return []
+  }
+}
+
+async function collectBackupDiskIssues(
+  env: Env,
+  instanceId: string,
+  rows: BackupRow[]
+): Promise<{ orphans: BackupDiskIssue[]; invalid: BackupDiskIssue[] }> {
+  const dir = backupsDir(env, instanceId)
+  const dbByFileName = new Map(rows.map((row) => [row.fileName, row]))
+  const diskNames = await listDiskBackupZipNames(dir)
+  const orphans: BackupDiskIssue[] = []
+  const invalid: BackupDiskIssue[] = []
+
+  for (const fileName of diskNames) {
+    if (dbByFileName.has(fileName)) {
+      continue
+    }
+
+    const inspected = await inspectBackupFile(backupFilePath(env, instanceId, fileName))
+    orphans.push({
+      fileName,
+      sizeBytes: inspected.sizeBytes,
+      reason: inspected.reason ?? "not_in_database"
+    })
+  }
+
+  for (const row of rows) {
+    if (!isSafeBackupFileName(row.fileName)) {
+      invalid.push({
+        id: row.id,
+        fileName: row.fileName,
+        sizeBytes: 0,
+        reason: "missing_file"
+      })
+      continue
+    }
+
+    const inspected = await inspectBackupFile(
+      resolveBackupPath(env, instanceId, row.fileName)
+    )
+    if (inspected.usable) {
+      continue
+    }
+
+    invalid.push({
+      id: row.id,
+      fileName: row.fileName,
+      sizeBytes: inspected.sizeBytes,
+      reason: inspected.reason ?? "missing_file"
+    })
+  }
+
+  orphans.sort((a, b) => a.fileName.localeCompare(b.fileName))
+  invalid.sort((a, b) => a.fileName.localeCompare(b.fileName))
+  return { orphans, invalid }
 }
 
 async function requireInstance(db: Db, id: string) {
@@ -165,6 +346,7 @@ export async function listBackups(db: Db, env: Env, instanceId: string) {
   const normal = mapped.filter((b) => b.kind !== "pre_restore")
   const preRestore = mapped.filter((b) => b.kind === "pre_restore")
   const totalSizeBytes = await folderSizeBytes(backupsDir(env, instanceId))
+  const { orphans, invalid } = await collectBackupDiskIssues(env, instanceId, rows)
 
   const normalSize = normal.reduce((sum, b) => sum + b.sizeBytes, 0)
   const preRestoreSize = preRestore.reduce((sum, b) => sum + b.sizeBytes, 0)
@@ -183,6 +365,8 @@ export async function listBackups(db: Db, env: Env, instanceId: string) {
     },
     totalSizeBytes,
     count: mapped.length,
+    orphans,
+    invalid,
     settings: toSettingsDto(instance)
   }
 }

@@ -1,12 +1,14 @@
 "use client"
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react"
-import { ChevronDown, Plus, RefreshCw, Settings2 } from "lucide-react"
+import { AlertTriangle, ChevronDown, Plus, RefreshCw, Settings2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field, Input } from "@/components/ui/field"
 import { useI18n } from "@/i18n/locale-provider"
 import { apiFetch, getApiBaseUrl } from "@/lib/api"
 import type {
+  BackupDiskIssue,
+  BackupDiskIssueReason,
   BackupItem,
   BackupSettings,
   BackupsResponse
@@ -75,6 +77,23 @@ export function InstanceBackupsPanel({
     }
     return bucket === "normal" ? data.normal.backups : data.preRestore.backups
   }, [bucket, data])
+
+  const diskIssues = useMemo(() => {
+    if (!data) {
+      return [] as Array<BackupDiskIssue & { kind: "orphan" | "invalid" }>
+    }
+    const orphans = (data.orphans ?? []).map((issue) => ({
+      ...issue,
+      kind: "orphan" as const
+    }))
+    const invalid = (data.invalid ?? []).map((issue) => ({
+      ...issue,
+      kind: "invalid" as const
+    }))
+    return [...orphans, ...invalid]
+  }, [data])
+
+  const hasDiskIssues = diskIssues.length > 0
 
   const handleCreate = (event: FormEvent) => {
     event.preventDefault()
@@ -154,6 +173,19 @@ export function InstanceBackupsPanel({
     return t("backups.kindManual")
   }
 
+  const issueReasonLabel = (reason: BackupDiskIssueReason) => {
+    if (reason === "not_in_database") {
+      return t("backups.issueNotInDatabase")
+    }
+    if (reason === "missing_file") {
+      return t("backups.issueMissingFile")
+    }
+    if (reason === "zero_bytes") {
+      return t("backups.issueZeroBytes")
+    }
+    return t("backups.issueNotZip")
+  }
+
   return (
     <section className="space-y-4" aria-label={t("backups.aria")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -226,6 +258,38 @@ export function InstanceBackupsPanel({
         </p>
       ) : null}
 
+      {hasDiskIssues ? (
+        <div
+          className="rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning-fg ring-1 ring-warning-fg/25"
+          role="alert"
+          aria-label={t("backups.diskIssuesAria")}
+        >
+          <p className="flex items-start gap-2 font-medium">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>{t("backups.diskIssuesTitle")}</span>
+          </p>
+          <p className="mt-1 pl-6 text-warning-fg/90">{t("backups.diskIssuesHint")}</p>
+          <ul className="mt-3 space-y-2 pl-6">
+            {diskIssues.map((issue) => (
+              <li key={`${issue.kind}-${issue.fileName}`}>
+                <p className="font-medium text-foreground">{issue.fileName}</p>
+                <p className="text-warning-fg">
+                  {issue.kind === "orphan"
+                    ? t("backups.issueKindOrphan")
+                    : t("backups.issueKindInvalid")}
+                  {" · "}
+                  {formatBytes(issue.sizeBytes)}
+                  {" · "}
+                  {issueReasonLabel(issue.reason)}
+                  {" · "}
+                  {t("backups.cannotRestore")}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {canEdit && bucket === "normal" && showCreate ? (
         <form
           className="glass-card space-y-3 rounded-2xl p-4"
@@ -268,8 +332,12 @@ export function InstanceBackupsPanel({
         {activeList.length === 0 ? (
           <li className="glass-card rounded-2xl px-4 py-8 text-center text-muted">
             {bucket === "normal"
-              ? t("backups.emptyNormal")
-              : t("backups.emptyPreRestore")}
+              ? hasDiskIssues
+                ? t("backups.emptyNormalWithIssues")
+                : t("backups.emptyNormal")
+              : hasDiskIssues
+                ? t("backups.emptyPreRestoreWithIssues")
+                : t("backups.emptyPreRestore")}
           </li>
         ) : null}
         {activeList.map((backup) => (

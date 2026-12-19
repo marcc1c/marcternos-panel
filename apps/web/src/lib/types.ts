@@ -262,12 +262,27 @@ export interface BackupBucket {
   totalSizeBytes: number
 }
 
+export type BackupDiskIssueReason =
+  | "not_in_database"
+  | "missing_file"
+  | "zero_bytes"
+  | "not_zip"
+
+export interface BackupDiskIssue {
+  fileName: string
+  sizeBytes: number
+  reason: BackupDiskIssueReason
+  id?: string
+}
+
 export interface BackupsResponse {
   backups: BackupItem[]
   normal: BackupBucket
   preRestore: BackupBucket
   totalSizeBytes: number
   count: number
+  orphans: BackupDiskIssue[]
+  invalid: BackupDiskIssue[]
   settings: BackupSettings
 }
 
