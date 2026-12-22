@@ -23,20 +23,23 @@ export interface PlayerSummary {
   bannedIp: boolean
 }
 
-/** OP first, then case-insensitive name. Online is not a sort key. */
+/** Connected first, then OP, then case-insensitive name. */
 export function comparePlayerSummaries(
-  a: Pick<PlayerSummary, "name" | "op">,
-  b: Pick<PlayerSummary, "name" | "op">
+  a: Pick<PlayerSummary, "name" | "op" | "online">,
+  b: Pick<PlayerSummary, "name" | "op" | "online">
 ): number {
+  if (a.online !== b.online) {
+    return a.online ? -1 : 1
+  }
   if (a.op !== b.op) {
     return a.op ? -1 : 1
   }
   return a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
 }
 
-export function sortPlayerSummaries<T extends Pick<PlayerSummary, "name" | "op">>(
-  players: T[]
-): T[] {
+export function sortPlayerSummaries<
+  T extends Pick<PlayerSummary, "name" | "op" | "online">
+>(players: T[]): T[] {
   return [...players].sort(comparePlayerSummaries)
 }
 
