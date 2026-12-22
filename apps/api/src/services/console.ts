@@ -1,8 +1,8 @@
-import { readFile } from "node:fs/promises"
+import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { eq } from "drizzle-orm"
 import type { Db } from "../db/index.js"
-import { instances } from "../db/schema.js"
+import { instances, type InstanceRow } from "../db/schema.js"
 import type { Env } from "../env.js"
 import { ApiError, conflict, notFound, validation } from "../lib/errors.js"
 import { splitConsoleLines } from "../lib/console-text.js"
@@ -51,9 +51,67 @@ function isInternalTickProbeLine(line: string): boolean {
   )
 }
 
-function filterConsoleLines(lines: string[], tail: number): string[] {
+/** Minecraft 26.3 logs a false "standing on air" line. Later releases keep it visible. */
+function isMinecraft263(version: string): boolean {
+  return /^26\.3(?:$|[.-])/.test(version.trim())
+}
+
+function isStandingOnAirLogLine(line: string): boolean {
+  return /standing on air - force-sending blocks below/i.test(line)
+}
+
+function isLatestVersion(version: string): boolean {
+  const normalized = version.trim().toUpperCase()
+  return normalized === "" || normalized === "LATEST" || normalized === "LATESTRELEASE"
+}
+
+async function readInstalledFabricVersion(dir: string): Promise<string | null> {
+  let names: string[]
+  try {
+    names = await readdir(dir)
+  } catch {
+    return null
+  }
+
+  for (const name of names) {
+    const fabric = /^fabric-server-mc\.([0-9]+(?:\.[0-9]+)*)-/i.exec(name)
+    if (fabric?.[1]) {
+      return fabric[1]
+    }
+  }
+  return null
+}
+
+async function shouldHideStandingOnAir(
+  env: Env,
+  row: InstanceRow
+): Promise<boolean> {
+  if (isMinecraft263(row.version)) {
+    return true
+  }
+  if (!isLatestVersion(row.version)) {
+    return false
+  }
+
+  const installed = await readInstalledFabricVersion(path.join(env.DATA_ROOT, row.id))
+  return installed != null && isMinecraft263(installed)
+}
+
+function filterConsoleLines(
+  lines: string[],
+  tail: number,
+  hideStandingOnAir: boolean
+): string[] {
   return lines
-    .filter((line) => !isNoisyRconLogLine(line) && !isInternalTickProbeLine(line))
+    .filter((line) => {
+      if (isNoisyRconLogLine(line) || isInternalTickProbeLine(line)) {
+        return false
+      }
+      if (hideStandingOnAir && isStandingOnAirLogLine(line)) {
+        return false
+      }
+      return true
+    })
     .slice(-tail)
 }
 
@@ -68,11 +126,12 @@ export async function getInstanceLogs(
   const safeTail = Math.min(Math.max(tail, 1), 2000)
   // Pull extra raw lines so after RCON-noise filter we still fill the console.
   const fetchTail = Math.min(safeTail * 3, 2000)
+  const hideStandingOnAir = await shouldHideStandingOnAir(env, row)
 
   try {
     const fromDocker = await docker.getLogs(row, fetchTail)
     if (fromDocker.lines.length > 0) {
-      const lines = filterConsoleLines(fromDocker.lines, safeTail)
+      const lines = filterConsoleLines(fromDocker.lines, safeTail, hideStandingOnAir)
       return {
         lines,
         source: "docker"
@@ -87,7 +146,11 @@ export async function getInstanceLogs(
   const logPath = path.join(env.DATA_ROOT, id, "logs", "latest.log")
   try {
     const raw = await readFile(logPath, "utf8")
-    const lines = filterConsoleLines(splitConsoleLines(raw), safeTail)
+    const lines = filterConsoleLines(
+      splitConsoleLines(raw),
+      safeTail,
+      hideStandingOnAir
+    )
     return {
       lines,
       source: lines.length > 0 ? "file" : "empty"
